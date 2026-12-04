@@ -7,7 +7,7 @@ export default function Hero() {
     <section className="relative w-full h-[100svh] overflow-hidden">
       <Image
         src="/images/hero.jpeg"
-        alt="Woolen merino wool sauna hat on a wooden sauna bench with steam rising in the background"
+        alt="Woolen felt sauna hat on a wooden sauna bench with steam rising in the background"
         fill
         priority
         className="object-cover"
@@ -23,7 +23,7 @@ export default function Hero() {
         </h1>
 
         <p className="text-sm font-light text-off-white/75 leading-relaxed mb-6 max-w-[300px]">
-          Protect your hair, skin and health. Extend every session.
+          A felt sauna hat, designed with a simple shape and a quiet finish.
         </p>
 
         <a

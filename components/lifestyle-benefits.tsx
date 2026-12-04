@@ -4,14 +4,14 @@ const blocks = [
   {
     image: "/images/sauna_steam.jpg",
     alt: "Steam rising in a wood-panelled sauna",
-    heading: "Longer sessions, deeper recovery.",
-    body: "Thermal regulation lets you push past the point where most people tap out — where the real cardiovascular and nervous system benefits begin.",
+    heading: "Sauna at your own pace",
+    body: "Take breaks and step out if you feel weak or unwell.",
   },
   {
     image: "/images/wool_felt.jpg",
-    alt: "Close-up of merino wool felt texture",
+    alt: "Close-up of wool felt texture",
     heading: "Considered, not compromised",
-    body: "100% merino wool felt. No synthetics, no metal, no plastics. Every seam and contour shaped for performance in heat — and confidence outside it.",
+    body: "Felt for the body, simple detailing, and a clean outline.",
   },
 ];
 

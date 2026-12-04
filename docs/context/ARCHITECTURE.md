@@ -6,7 +6,7 @@ The repo is a Next.js App Router site with a marketing-first homepage, a small s
 ## Route Map
 - `/` - homepage with all primary conversion and storytelling sections
 - `/our-story` - brand origin and philosophy page
-- `/the-science` - education-focused content page
+- `/the-science` - Why We Chose Felt education page
 - `/our-materials` - materials-focused content page
 - `/contact` - contact page
 - `/shipping` - shipping policy page
@@ -20,7 +20,6 @@ The homepage is assembled in `app/page.tsx` from focused section components in `
 - `education.tsx`
 - `lifestyle-benefits.tsx`
 - `product-card.tsx`
-- `trust-signals.tsx`
 - `founders-section.tsx`
 - `waitlist-section.tsx`
 - `footer.tsx`
