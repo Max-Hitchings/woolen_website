@@ -48,11 +48,11 @@ export default function WaitlistSection() {
         </p>
 
         <h2 className="font-serif text-[26px] font-normal leading-[1.25] text-charcoal mb-3">
-          Woolen updates
+          Better sessions start here
         </h2>
 
         <p className="text-sm font-light text-warm-brown leading-[1.7] mb-8 max-w-[300px] mx-auto">
-          Leave your email and we&apos;ll let you know when the sauna hat is available.
+          Be first to shop when we launch. Early access, limited first run.
         </p>
 
         {status === "success" ? (
@@ -62,7 +62,7 @@ export default function WaitlistSection() {
               You&apos;re on the list
             </p>
             <p className="text-sm font-light text-warm-brown leading-[1.7]">
-              We&apos;ll be in touch when the sauna hat is available.
+              We&apos;ll reach out when the next run is ready. Until then, thanks for believing in better rituals.
             </p>
           </div>
         ) : (

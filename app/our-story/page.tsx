@@ -4,7 +4,7 @@ import ContentPageShell from "@/components/content-page-shell";
 export const metadata: Metadata = {
   title: "Our Story | Woolen",
   description:
-    "Woolen was founded to bring material quality and design standards to sauna accessories. Made for modern rituals.",
+    "Woolen was founded to bring material quality and design standards to sauna accessories. Health-first, not hype-first.",
 };
 
 export default function OurStoryPage() {
@@ -28,9 +28,12 @@ export default function OurStoryPage() {
           opening in cities across the UK and beyond.
         </p>
         <p className="text-sm font-light leading-[1.7] text-warm-brown">
-          The accessories often felt like an afterthought to us. Woolen started
-          with a simple question: what would a sauna hat look like if we paid as
-          much attention to it as we did to the ritual itself?
+          Yet the accessories market has not kept pace. Most sauna hats available
+          today are cheaply made novelty items — poorly shaped, loosely felted,
+          or made from synthetic materials that have no place in a heated room.
+          Woolen was started to close that gap. To bring the same standard of
+          material quality and considered design to sauna accessories that brands
+          like Aesop brought to personal care.
         </p>
       </section>
 
@@ -39,12 +42,13 @@ export default function OurStoryPage() {
           Philosophy
         </p>
         <h2 className="font-serif text-[26px] font-normal leading-[1.25] text-charcoal mb-5">
-          Made for modern rituals
+          Health-first, not hype-first
         </h2>
         <p className="text-sm font-light leading-[1.7] text-warm-brown mb-5">
-          We start with the shape, the feel of the material and the details you
-          notice when you put the hat on. We want those choices to be visible
-          in the finished piece.
+          We make products backed by material science, not marketing trends.
+          Every decision — from fibre sourcing to felt density to the absence of
+          any synthetic component — is grounded in what actually performs in a
+          sauna environment.
         </p>
         <p className="text-sm font-light leading-[1.7] text-warm-brown">
           The result is a product that earns confidence through use, not

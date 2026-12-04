@@ -1,11 +1,5 @@
 # Recent Decisions
 
-## 2026-12-04 — Website copy cleanup
-- Preserve the existing brand line, imagery, routes and signup integrations. Standardise the waitlist copy without claiming launch or restock status.
-- Focus education on the design and general material properties. Remove unsubstantiated session-duration, health and product-safety claims.
-- Pause the homepage testimonial and venue logos pending verification. Keep price and detailed fibre claims off the product card until confirmed.
-
-
 ## 2026-03-29
 - Change: Updated the site support email from `hello@woolen.co` to `hello@wearwoolen.com` across the contact, shipping, and returns pages.
 - Why: The live contact address needed to match the correct brand domain and avoid routing users to the wrong inbox.

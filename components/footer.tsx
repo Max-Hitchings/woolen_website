@@ -9,7 +9,7 @@ const columns = [
     title: "Learn",
     links: [
       { label: "Why Sauna Hats", href: "/#education" },
-      { label: "Why We Chose Felt", href: "/the-science" },
+      { label: "The Science", href: "/the-science" },
       { label: "Our Materials", href: "/our-materials" },
     ],
   },

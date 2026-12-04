@@ -1,13 +1,13 @@
 # Project State
 
 ## Last Updated
-2026-12-04
+2026-03-29
 
 ## Current Repo Purpose
-This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product without implying launch or restock status, educate visitors on why sauna hats matter, and capture waitlist demand.
+This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product as desirable and effectively sold out, educate visitors on why sauna hats matter, and capture waitlist demand.
 
 ## Implemented
-- Homepage assembled from dedicated section components: nav, hero, education, lifestyle/benefits, product card, founders section, waitlist section, and footer.
+- Homepage assembled from dedicated section components: nav, hero, education, lifestyle/benefits, product card, trust signals, founders section, waitlist section, and footer.
 - Supporting content pages are present for `our-story`, `the-science`, `our-materials`, `contact`, `shipping`, and `returns`.
 - Shared content pages use a common `ContentPageShell` wrapper with a consistent header, optional waitlist section, and footer.
 - The shared header wordmark links back to `/`, giving users a consistent way to return to the homepage.
@@ -22,7 +22,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - Next.js development config explicitly allows requests from `192.168.0.15` via `allowedDevOrigins`, supporting LAN-based local testing against the dev server.
 
 ## Placeholder / Incomplete
-- Social proof is omitted from the homepage pending confirmation of the testimonial and venue relationships.
+- Social proof appears to rely on placeholder-style content rather than production testimonials or partner proof.
 - Contact and policy pages exist, but the broader operational integrations behind them are not represented in code.
 - There is no automated test suite in the repo yet.
 
@@ -42,7 +42,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The site direction is established as calm, premium, and editorial rather than startup-like.
 - The homepage already uses real imagery from `public/images/` instead of neutral placeholders.
 - The homepage now includes a founders introduction section using `public/images/founders.jpg` and brief personal-first copy for Max and Jack.
+- The homepage lifestyle/benefits section now uses the more explicit line "Longer sessions, deeper recovery." to frame one of the core product benefits in a restrained, recovery-oriented tone.
 - The contact, shipping, and returns pages now consistently direct support enquiries to `hello@wearwoolen.com`.
-- The same neutral waitlist invitation is used across the experience. The product price and precise fibre breakdown are omitted until confirmed.
-- The site explains felt and its design without claims about longer sessions, recovery or improved safety.
+- The sold-out framing and waitlist CTA pattern are present across the experience.
 - Brand and layout direction are established, but production-ready proof, integrations, and final launch polish are still in progress.

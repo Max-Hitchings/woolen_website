@@ -24,14 +24,14 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: "Woolen — Made for Modern Rituals",
   description:
-    "A felt sauna hat with a simple shape and a quiet finish. Made for modern rituals.",
+    "Premium merino wool sauna hats. Protect your hair, skin and health. Extend every session.",
   icons: {
     icon: "/icon.svg",
   },
   openGraph: {
     title: "Woolen — Made for Modern Rituals",
     description:
-      "A felt sauna hat with a simple shape and a quiet finish. Made for modern rituals.",
+      "Premium merino wool sauna hats. Protect your hair, skin and health. Extend every session.",
     type: "website",
     locale: "en_GB",
     siteName: "Woolen",
