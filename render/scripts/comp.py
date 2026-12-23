@@ -1,10 +1,10 @@
 """Composite and grade. numpy + PIL only, so it runs beside the renderer.
 python3 comp.py <m|d> <pass dir> <frames dir> [workers]"""
 import numpy as np, os, sys, hatgeo, choreo as C
-from PIL import Image
+from PIL import Image, ImageDraw
 CREAM = np.array([0.9131, 0.8714, 0.8308])          # #F5F0EB in linear light
 WOOL = np.array([.925, .85, .795], 'f4')                # exposure and balance of the sauna light on the wool
-def wood(b): l = b @ np.array([.2126, .7152, .0722], 'f4'); return (l[..., None] + (b - l[..., None]) * .93) * np.array([.95, .945, .925], 'f4')
+def wood(b): l = b @ np.array([.2126, .7152, .0722], 'f4'); sat = .93 - .30 * (1 - smooth(l, .015, .15)); return (l[..., None] + (b - l[..., None]) * sat[..., None]) * np.array([.95, .945, .925], 'f4')
 MASK = dict(m=(150, 326), d=(320, 180))
 SMOKE = np.array([.63, .455, .29])
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -35,18 +35,54 @@ def compose(s, h, b=None, back=None):
     H, W = h.shape[:2]; a = np.clip(h[..., 3:4], 0, 1); bg = backdrop(s, H, W)
     if b is not None:
         b = up(b, H, W); x, y, c = grid(s, H, W); A = max(1, W / H); v = vapour(x, y, s['u'] * 3.2); side = np.exp(-((x / A - .16) / .36) ** 2) * smooth(-y, -(c[1] + .35), -(c[1] - .55)) * .9 + .12
-        k = up(((.17 + .10 * (1 - smooth(s['u'], 0, .12))) * v * side * (1 - smooth(y, c[1] + .1, c[1] + .5)))[..., None], H, W); b = b + (SMOKE - b) * k; q = clearing(s, H, W); bg = (np.maximum(b, 0) ** .5 * (1 - q) + bg ** .5 * q) ** 2      # even steps to the eye
+        k = up(((.17 + .10 * (1 - smooth(s['u'], 0, .12))) * v * side * (1 - smooth(y, c[1] + .1, c[1] + .5)))[..., None], H, W); b = b + (SMOKE - b) * k; q = clearing(s, H, W); mx = 4 * q * (1 - q); bg = (np.maximum(b, 0) ** .5 * (1 - q) + bg ** .5 * q) ** 2 * (1 + mx * np.array([.03, -.005, -.10], 'f4'))      # steam in warm light goes from amber to cream, never grey
     if back is not None: back.append(grade(bg))
     return grade(h[..., :3] + (1 - a) * bg)
 def unpack(f):
     d = np.load(f); y, x, H, W = d['at']; o = np.zeros((H, W, 4), 'f4'); c = d['h']; o[y:y + c.shape[0], x:x + c.shape[1]] = c; return o
+def box(a, k):
+    """soft blur: three box passes, k = half width"""
+    for _ in range(3):
+        for ax in (0, 1): p = np.concatenate([np.repeat(np.take(a, [0], ax), k + 1, ax), a, np.repeat(np.take(a, [-1], ax), k, ax)], ax).cumsum(ax, dtype='f8'); n = a.shape[ax]; a = ((np.take(p, range(2 * k + 1, 2 * k + 1 + n), ax) - np.take(p, range(n), ax)) / (2 * k + 1)).astype('f4')
+    return a
+_logo = None
+def logo():
+    """Letter outlines on the hat's surface: ([[(n,3) points per contour] per letter], mean normal), in the choreography's units."""
+    global _logo
+    if _logo is None:
+        g = hatgeo.build_grid(1400); uv = hatgeo.logo_uv(g); X = g['P'] + g['D'][None, :, None] * g['N']; js = np.where(g['part'] == 0)[0]; U = uv[:, js[0], 0]; polys, _ = hatgeo.parse_svg(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'woolen_logo.svg'))
+        def at(q):
+            f = np.interp(q[0], U, np.arange(len(U))); i = min(int(f), len(U) - 2); o = np.zeros(3)
+            for k, w in ((i, 1 - f + i), (i + 1, f - i)): v = uv[k, js, 1]; m = np.argsort(v); o += w * np.array([np.interp(q[1], v[m], X[k, js, c][m]) for c in range(3)])
+            return (o - [0, 0, 20]) * .01
+        _logo = [[np.array([at(q) for q in c]) for c in L] for L in polys], at
+    return _logo
+def finish(h, s, u):
+    """The last touches on the hat, on the full-range render: hold the highlights, bring out the felt, give the thread its sheen."""
+    a = h[..., 3]; m = a > .004; y, x = np.where(m.any(1))[0], np.where(m.any(0))[0]; Y, X = slice(y[0], y[-1] + 1), slice(x[0], x[-1] + 1); c = h[Y, X]; H, W = h.shape[:2]; al = c[..., 3]; l = c[..., :3] @ np.array([.2126, .7152, .0722], 'f4') / np.maximum(al, .02); L = np.log(l + .004)
+    # felt: more of its own mottling, most where the light is flattest, inside the hat
+    ins = C.ss(u, .30, .42) - C.ss(u, .64, .74); amt = (.45 + 1.0 * ins) * (1 - .75 * C.ss(u, .74, .88)); f = W / 1206; w = (al > .98).astype('f4'); k1, k2 = max(1, round(1 * f)), max(3, round(9 * f)); sm = lambda k: box(L * w, k) / np.maximum(box(w, k), 1e-3); d = (sm(k1) - sm(k2)) * w; L = L + amt * .10 * np.tanh(d / .10) * box(w, 2); g = np.exp(L) - .004
+    # logo: satin thread returns more light than felt, which the wide shots are too small to show by themselves
+    P, _ = logo(); cam = C.camera_matrix(s, W, H); q = lambda p: (lambda z: z[:, :2] / z[:, 2:])(np.concatenate([p @ s['R'].T + s['pos'], np.ones((len(p), 1))], 1) @ cam.T); v = s['loc'] - (s['pos'] + s['R'] @ C.LOGO); face = float(smooth(np.array((s['R'] @ C.LOGO_N) @ v / np.linalg.norm(v)), .12, .40))
+    sheen = 0
+    if face > 0:
+        im = Image.new('L', (c.shape[1] * 3, c.shape[0] * 3)); dr = ImageDraw.Draw(im); o = np.array([X.start, Y.start])
+        for T in P:
+            for k, t in enumerate(sorted((q(t) for t in T), key=lambda t: -np.ptp(t[:, 0]))): dr.polygon([tuple(z) for z in (t - o) * 3], fill=0 if k else 255)
+        M = np.asarray(im.resize((c.shape[1], c.shape[0]), Image.BOX), 'f4') / 255; far = face * (1 - C.ss(u, .74, .90)); r = max(1, round(1.5 * f)); near = np.clip(box(M, 2 * r) * 3, 0, 1)
+        g = g + (np.exp(sm(2 * r)) - .004 - g) * near * .22 * far * (1 - .7 * s['studio']); sheen = box(M, 1) * (.17 * far + .03 * face)      # and less of the dent round it, which reads as a stamp from afar
+    # highlights roll off below the page's cream, so lit wool keeps its fibres
+    t0, t1 = .47, .86; g = np.where(g > t0, t0 + (t1 - t0) * (1 - np.exp(-(g - t0) / (t1 - t0))), g) * (1 + sheen); o = h.copy()
+    # one dye: colour follows the light, so speckle in it is only render noise, and costs the film its fibres
+    hue = c[..., :3] / np.maximum(c[..., :3] @ np.array([.2126, .7152, .0722], 'f4'), 1e-4)[..., None]; kc = max(4, round(10 * f)); hue = np.where((box(w, kc) > .02)[..., None], np.stack([box(hue[..., k] * w, kc) for k in range(3)], -1) / np.maximum(box(w, kc), .02)[..., None], hue) * .85 + hue * .15
+    o[Y, X, :3] = hue * (g * al)[..., None]; return o
 def frame(a):
     fmt, src, dst, i, u = a; s = C.state(fmt, u); k = s['studio']; p = lambda m: '%s/%s%03d.npz' % (src, m, i); got = {m: unpack(p(m)) for m in 'TH' if os.path.exists(p(m))}
     if 'H' in got: got['H'][..., :3] *= WOOL
     h = got['H'] * (1 - k) + got['T'] * k if len(got) == 2 else (got.get('H') if 'H' in got else got['T']); b = wood(np.load(p('B'))['b'].astype('f4')) if os.path.exists(p('B')) else None
     if b is not None:       # hat outline, so the page can move hat and room separately between frames
         Image.fromarray((np.clip(h[..., 3], 0, 1) * 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/a%03d.png' % (dst, i))
-    back = [] if b is not None else None; im = compose(s, h, b, back)
+    h = finish(h, s, u); back = [] if b is not None else None; im = compose(s, h, b, back)
     if back: Image.fromarray(np.clip(back[0] * 255 + .5, 0, 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/b%03d.png' % (dst, i))
     rng = np.random.default_rng(i); Image.fromarray(np.clip(im * 255 + rng.random(im.shape), 0, 255).astype(np.uint8)).save('%s/%03d.png' % (dst, i), compress_level=1); return i
 if __name__ == '__main__':

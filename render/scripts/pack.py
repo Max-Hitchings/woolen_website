@@ -15,7 +15,9 @@ def edge(f):
     """mean colour where a phone crops the top and bottom of the picture (rows 11% and 97%); on desktop, behind the copy on the left."""
     a = np.asarray(Image.open(f).convert('RGB').resize((32, 200), Image.BOX), 'f4')
     if fmt == 'd': return np.r_[a[4:60, :10].mean((0, 1)), a[90:150, :10].mean((0, 1))].round().astype(int).tolist()
-    return np.r_[a[21:24].mean((0, 1)), a[193:196].mean((0, 1))].round().astype(int).tolist()
+    # Top: the sides only, and the cream side alone while there is one, so a crown rising into the picture does not tint the blend behind the header.
+    l, r = a[21:24, :4].mean((0, 1)), a[21:24, 28:].mean((0, 1)); hi = max(l, r, key=lambda c: c[1]); w = np.clip((hi[1] - 214) / 18, 0, 1)
+    return np.r_[(l + r) / 2 * (1 - w) + hi * w, a[193:196].mean((0, 1))].round().astype(int).tolist()
 def yuv(a):
     f, size = a; im = Image.open(f).convert('RGB'); 
     if size and im.size != size: im = im.resize(size, Image.LANCZOS)
@@ -24,9 +26,11 @@ if __name__ == '__main__':
     d, out = sys.argv[2:4]; crf = float(sys.argv[4]) if len(sys.argv) > 4 else 26.5; t = time.time(); us = np.load(d + '/us.npy'); n = len(us); fs = [d + '/%03d.png' % i for i in range(n)]
     size = Image.open(fs[0]).size; size = (size[0] // 2 * 2, size[1] // 2 * 2); gw, gh = motion.GRID[fmt]; rw, rh = motion.ROOM[fmt]
     with ProcessPoolExecutor(5) as ex:
-        fl = list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(n - 1)], chunksize=4)) + [(np.zeros((gh, gw, 2)), None)]
+        key = zlib.crc32(us.tobytes() + open('motion.py', 'rb').read() + open('choreo.py', 'rb').read()); cf = d + '/flow_%08x.npy' % key      # the slow part, so keep it
+        if not os.path.exists(cf): np.save(cf, np.array(list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(n - 1)], chunksize=4)) + [(np.zeros((gh, gw, 2)), None)], dtype=object), allow_pickle=True)
+        fl = np.load(cf, allow_pickle=True)
         e = sum(ex.map(edge, fs, chunksize=4), [])
-        o, desc, codec = x264enc.encode(ex.map(yuv, [(f, size) for f in fs]), *size, crf, GOP, extra=os.environ.get('X264', 'level=5.1:ref=4:chroma-qp-offset=-6:aq-mode=3:aq-strength=1.3:psy-rd=0.7,0:deblock=-1,-1:mbtree=0:ipratio=1.0'))
+        o, desc, codec = x264enc.encode(ex.map(yuv, [(f, size) for f in fs]), *size, crf, GOP, extra='zones=%d,%d,b=1.7:' % (np.searchsorted(us, .90), n - 1) + os.environ.get('X264', 'level=5.1:ref=4:chroma-qp-offset=-6:aq-mode=3:aq-strength=1.3:psy-rd=0.7,0:deblock=-1,-1:mbtree=0:ipratio=1.0'))
     # Side data: hat motion for every frame; set motion, hat outlines and a tiny background without the hat while the room is there. Delta-coded along rows and deflated.
     nr = 0
     while nr < n and all(os.path.exists(d + '/%s%03d.png' % (k, nr)) for k in 'ab'): nr += 1
@@ -40,3 +44,6 @@ if __name__ == '__main__':
     j = json.dumps(H, separators=(',', ':')).encode()
     with open(out, 'wb') as fo: fo.write(b'WFLM' + len(j).to_bytes(4, 'little') + j + side + b''.join(x[0] for x in o))
     print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), 'side data %.0f kB (motion %.0f, background %.0f), first 8 frames %.0f kB' % (len(side) / 1e3, len(zlib.compress(dl(hat, 2), 9)) / 1e3, len(zlib.compress(dl(bk, 2), 9)) / 1e3, sum(len(x[0]) for x in o[:8]) / 1e3), '%.0fs' % (time.time() - t))
+def edges(film, d):
+    """Refresh the edge colours of an existing film without encoding it again."""
+    r = open(film, 'rb').read(); n = int.from_bytes(r[4:8], 'little'); H = json.loads(r[8:8 + n]); H['e'] = sum((edge(d + '/%03d.png' % i) for i in range(len(H['u']))), []); j = json.dumps(H, separators=(',', ':')).encode(); open(film, 'wb').write(r[:4] + len(j).to_bytes(4, 'little') + j + r[8 + n:])
