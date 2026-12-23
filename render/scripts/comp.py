@@ -38,7 +38,11 @@ def compose(s, h, b=None, back=None):
         b = up(b, H, W); x, y, c = grid(s, H, W); A = max(1, W / H); v = vapour(x, y, s['u'] * 3.2); side = np.exp(-((x / A - .16) / .36) ** 2) * smooth(-y, -(c[1] + .35), -(c[1] - .55)) * .9 + .12
         k = up(((.17 + .10 * (1 - smooth(s['u'], 0, .12))) * v * side * (1 - smooth(y, c[1] + .1, c[1] + .5)))[..., None], H, W); b = b + (SMOKE - b) * k; q = clearing(s, H, W); mx = 4 * q * (1 - q); bg = (np.maximum(b, 0) ** .5 * (1 - q) + bg ** .5 * q) ** 2 * (1 + mx * np.array([.03, -.005, -.10], 'f4'))      # steam in warm light goes from amber to cream, never grey
     if back is not None: back.append(grade(bg))
-    return grade(h[..., :3] + (1 - a) * bg)
+    out = h[..., :3] + (1 - a) * bg
+    if b is not None:       # some of the steam passes in front of the hat, so it stands in the room and not on it
+        m = 1 - s['room']; v2 = vapour(x * .9 + 3.1, y * .9, s['u'] * 3.2 + .7); low = smooth(y, c[1] - .55, c[1] + .25)
+        w = up((np.sin(np.pi * np.clip(m, 0, 1)) ** 1.5 * (.05 + .42 * v2 ** 1.5 * (.35 + .65 * low)))[..., None], H, W); out = out + (CREAM * .92 - out) * w * a
+    return grade(out)
 def unpack(f):
     d = np.load(f); y, x, H, W = d['at']; o = np.zeros((H, W, 4), 'f4'); c = d['h']; o[y:y + c.shape[0], x:x + c.shape[1]] = c; return o
 def box(a, k):
