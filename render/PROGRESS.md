@@ -32,4 +32,4 @@
 - `public/hero/*.film` are low-quality previews; the opening stills (`.avif`, `.jpg`) are full quality.
 - Safari bands: fixed strips are replaced on each colour step (`Strips` in `components/hero.tsx`), because Safari reads each element's colour only once.
 - Dissolve pacing is blended in square-root light and measured with `page.mjs smooth`; the peak sits near u .25.
-- WebCodecs needs a secure page: over plain http on the local network an iPhone shows the still. Test on a real phone over https.
+- iPhone Safari plays the film over plain http on the local network (checked in the simulator), so a real phone can open `http://<Mac address>:3100`. Chrome needs https or localhost.
