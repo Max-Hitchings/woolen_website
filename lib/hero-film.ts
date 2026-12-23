@@ -1,0 +1,474 @@
+/**
+ * Plays the pre-rendered hero shot at any scroll position.
+ *
+ * The .film file is a header, then one record per frame: a coarse motion field
+ * and an H.264 sample. Frames are decoded with WebCodecs around the playhead,
+ * and the shader slides neighbouring frames along the motion field, so scroll
+ * positions between two rendered frames are drawn rather than skipped.
+ * Built by render/scripts/pack.py.
+ */
+
+type Header = {
+  w: number;
+  h: number;
+  codec: string;
+  desc: string;
+  gop: number;
+  gw: number;
+  gh: number;
+  /** Shot time (0..1) of every frame. */
+  u: number[];
+  /** Byte length of every sample. */
+  s: number[];
+  /** Motion field scale, in frame widths. */
+  fs: number[];
+};
+
+type Picture = {
+  buf: Uint8Array<ArrayBuffer>;
+  nv12: boolean;
+  full: boolean;
+  planes: PlaneLayout[];
+};
+
+const BEHIND = 10;
+const AHEAD = 15;
+/** Frames per second the playhead may travel, so a hard flick still reads as one move. */
+const MAX_SPEED = 110;
+
+const VERT = `#version 300 es
+in vec2 p; out vec2 uv;
+void main(){ uv = vec2(p.x, 1. - p.y); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+
+const FRAG = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D aY, aC, aV, bY, bC, bV, flow;
+uniform vec2 size, grid; uniform float t, scale, seed; uniform bool nv12, full;
+in vec2 uv; out vec4 o;
+vec3 rgb(sampler2D Y, sampler2D C, sampler2D V, vec2 p){
+  float y = texture(Y, p).r;
+  vec2 c = nv12 ? texture(C, p).rg : vec2(texture(C, p).r, texture(V, p).r);
+  if (!full) { y = (y - .0627451) * 1.1643836; c = (c - .5019608) * 1.1383929; } else c -= .5019608;
+  return vec3(y + 1.5748 * c.y, y - .1873 * c.x - .4681 * c.y, y + 1.8556 * c.x);
+}
+vec2 motion(vec2 p){
+  vec2 q = p * grid - .5, f = fract(q), i = floor(q);
+  vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6.;
+  vec2 w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = (i - .5 + w1 / g0) / grid, h1 = (i + 1.5 + w3 / g1) / grid;
+  return g0.y * (g0.x * texture(flow, h0).rg + g1.x * texture(flow, vec2(h1.x, h0.y)).rg)
+       + g1.y * (g0.x * texture(flow, vec2(h0.x, h1.y)).rg + g1.x * texture(flow, h1).rg);
+}
+float hash(uvec2 v){ v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; v.x += v.y * 1664525u; return float((v.x ^ (v.x >> 16u)) & 65535u) / 65535.; }
+void main(){
+  vec3 c;
+  if (t < .002) c = rgb(aY, aC, aV, uv);
+  else {
+    vec2 d = motion(uv) * scale * vec2(1., size.x / size.y);
+    c = mix(rgb(aY, aC, aV, uv - d * t), rgb(bY, bC, bV, uv + d * (1. - t)), t);
+  }
+  uvec2 g = uvec2(gl_FragCoord.xy) + uvec2(uint(seed) * 97u, uint(seed) * 57u);
+  float n = hash(g) + hash(g + 4001u) - 1.;
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  o = vec4(c + n * mix(.030, .009, smoothstep(.15, .9, l)), 1.);
+}`;
+
+export const canPlayFilm = () =>
+  typeof window !== "undefined" &&
+  "VideoDecoder" in window &&
+  "ReadableStream" in window;
+
+export class HeroFilm {
+  /** Shot time currently on screen. */
+  u = 0;
+  /** True once the canvas holds a picture. */
+  live = false;
+
+  private head?: Header;
+  private samples: Uint8Array<ArrayBuffer>[] = [];
+  private flows: Int8Array<ArrayBuffer>[] = [];
+  private pics = new Map<number, Picture>();
+  private pool: Uint8Array<ArrayBuffer>[] = [];
+  private decoder?: VideoDecoder;
+  private tickets = new Map<number, number>();
+  private ticket = 0;
+  private lastFed = -2;
+  private lastOut = 0;
+  private x = -1;
+  private target = 0;
+  private drawn = "";
+  private abort = new AbortController();
+  private gl?: WebGL2RenderingContext;
+  private loc: Record<string, WebGLUniformLocation | null> = {};
+  private slots: { frame: number; tex: WebGLTexture[] }[] = [];
+  private flowTex?: WebGLTexture;
+  private flowFrame = -1;
+  private failures = 0;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private url: string,
+    private onFail: () => void,
+  ) {
+    canvas.addEventListener("webglcontextlost", this.lost);
+    canvas.addEventListener("webglcontextrestored", this.restored);
+  }
+
+  private lost = (e: Event) => {
+    e.preventDefault();
+    this.gl = undefined;
+  };
+
+  private restored = () => {
+    this.drawn = "";
+    this.initGL();
+  };
+
+  async load() {
+    try {
+      const res = await fetch(this.url, { signal: this.abort.signal });
+      if (!res.ok || !res.body) throw new Error(`film ${res.status}`);
+      const reader = res.body.getReader();
+      let buf = new Uint8Array(1 << 20);
+      let have = 0;
+      let pos = 0;
+      const need = async (n: number) => {
+        while (have - pos < n) {
+          const { done, value } = await reader.read();
+          if (done) throw new Error("film ended early");
+          if (have + value.length > buf.length) {
+            const next = new Uint8Array(
+              Math.max(buf.length, have - pos + value.length + (1 << 19)),
+            );
+            next.set(buf.subarray(pos, have));
+            have -= pos;
+            pos = 0;
+            buf = next;
+          }
+          buf.set(value, have);
+          have += value.length;
+        }
+        const out = buf.slice(pos, pos + n);
+        pos += n;
+        return out;
+      };
+      const len = new DataView((await need(8)).buffer).getUint32(4, true);
+      const head: Header = JSON.parse(new TextDecoder().decode(await need(len)));
+      const config = this.config(head);
+      const ok = await VideoDecoder.isConfigSupported(config);
+      if (!ok.supported) throw new Error("codec not supported");
+      this.canvas.width = head.w;
+      this.canvas.height = head.h;
+      this.head = head;
+      if (!this.initGL()) throw new Error("no webgl2");
+      for (let i = 0; i < head.s.length; i++) {
+        this.flows[i] = new Int8Array((await need(head.gw * head.gh * 2)).buffer);
+        this.samples[i] = await need(head.s[i]);
+      }
+    } catch (e) {
+      if (!this.abort.signal.aborted && !this.live) {
+        console.info("Hero falls back to the still:", (e as Error).message);
+        this.onFail();
+      }
+    }
+  }
+
+  private config(h: Header): VideoDecoderConfig {
+    return {
+      codec: h.codec,
+      codedWidth: h.w,
+      codedHeight: h.h,
+      description: Uint8Array.from(atob(h.desc), (c) => c.charCodeAt(0)),
+      optimizeForLatency: true,
+    };
+  }
+
+  private initGL() {
+    const gl = this.canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      powerPreference: "high-performance",
+    });
+    if (!gl || !this.head) return false;
+    const prog = gl.createProgram();
+    for (const [type, src] of [
+      [gl.VERTEX_SHADER, VERT],
+      [gl.FRAGMENT_SHADER, FRAG],
+    ] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2, 0, 0, 2]), gl.STATIC_DRAW);
+    const p = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(p);
+    gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ["size", "grid", "t", "scale", "seed", "nv12", "full"])
+      this.loc[n] = gl.getUniformLocation(prog, n);
+    ["aY", "aC", "aV", "bY", "bC", "bV", "flow"].forEach((n, i) =>
+      gl.uniform1i(gl.getUniformLocation(prog, n), i),
+    );
+    const tex = () => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return t;
+    };
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.slots = [0, 1].map(() => ({ frame: -1, tex: [tex(), tex(), tex()] }));
+    this.flowTex = tex();
+    this.flowFrame = -1;
+    gl.uniform2f(this.loc.size, this.head.w, this.head.h);
+    gl.uniform2f(this.loc.grid, this.head.gw, this.head.gh);
+    gl.viewport(0, 0, this.head.w, this.head.h);
+    this.gl = gl;
+    return true;
+  }
+
+  /** Fractional frame index for a shot time. */
+  private frameAt(u: number) {
+    const a = this.head!.u;
+    let lo = 0;
+    let hi = a.length - 1;
+    if (u <= a[0]) return 0;
+    if (u >= a[hi]) return hi;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (a[m] <= u) lo = m;
+      else hi = m;
+    }
+    return lo + (u - a[lo]) / (a[hi] - a[lo]);
+  }
+
+  private timeAt(x: number) {
+    const a = this.head!.u;
+    const i = Math.min(Math.floor(x), a.length - 2);
+    return a[i] + (a[i + 1] - a[i]) * (x - i);
+  }
+
+  /** Advance towards the scroll position and draw. dt in seconds. */
+  tick(targetU: number, dt: number) {
+    if (!this.head) return;
+    const target = (this.target = this.frameAt(targetU));
+    if (this.x < 0) this.x = target;
+    let next = this.x + (target - this.x) * (1 - Math.exp(-dt / 0.085));
+    const cap = MAX_SPEED * dt;
+    next = Math.min(Math.max(next, this.x - cap), this.x + cap);
+    if (Math.abs(target - next) < 0.004) next = target;
+    this.pump(next);
+    // Only show what is decoded: walk towards `next` and stop at the first gap.
+    const shown = this.reach(next);
+    if (shown !== null) {
+      this.x = shown;
+      this.draw(shown);
+      this.u = this.timeAt(shown);
+    }
+  }
+
+  private has(x: number) {
+    const i = Math.floor(x);
+    return this.pics.has(i) && (x - i < 0.002 || this.pics.has(i + 1));
+  }
+
+  private reach(next: number): number | null {
+    if (this.has(next)) return next;
+    if (!this.live) return null;
+    const dir = Math.sign(next - this.x);
+    let best = this.x;
+    for (let i = dir > 0 ? Math.floor(this.x) + 1 : Math.ceil(this.x) - 1; dir > 0 ? i <= next : i >= next; i += dir) {
+      if (!this.pics.has(i)) break;
+      best = i;
+    }
+    return this.has(best) ? best : null;
+  }
+
+  private pump(at: number) {
+    const { gop } = this.head!;
+    const n = this.head!.s.length;
+    const dir = this.target >= this.x ? 1 : -1;
+    const c = Math.floor(at);
+    const lo = Math.max(0, c - (dir > 0 ? BEHIND : AHEAD));
+    const hi = Math.min(n - 1, c + (dir > 0 ? AHEAD : BEHIND) + 1);
+    for (const [i, p] of this.pics)
+      if (i < lo - 2 || i > hi + 2) {
+        this.pics.delete(i);
+        if (this.pool.length < 4) this.pool.push(p.buf);
+      }
+    // A decoder that sits on its last frames needs a nudge.
+    if (this.tickets.size && performance.now() - this.lastOut > 250 && this.decoder?.state === "configured") {
+      this.lastOut = performance.now();
+      this.lastFed = -2;
+      this.decoder.flush().catch(() => {});
+    }
+    if (this.tickets.size > 8) return;
+    const waiting = new Set(this.tickets.values());
+    const wanted: number[] = [];
+    const add = (i: number) => {
+      if (i >= lo && i <= hi && this.samples[i] && !this.pics.has(i) && !waiting.has(i)) wanted.push(i);
+    };
+    add(c);
+    add(c + 1);
+    for (let k = 1; k <= AHEAD + 1; k++) add(dir > 0 ? c + 1 + k : c - k);
+    for (let k = 1; k <= BEHIND; k++) add(dir > 0 ? c - k : c + 1 + k);
+    if (!wanted.length) return;
+    const w = wanted[0];
+    const key = w - (w % gop);
+    const from = this.lastFed >= key && this.lastFed < w ? this.lastFed + 1 : key;
+    // Going forwards, keep the queue primed a little past the frame we need.
+    const to = dir > 0 ? Math.min(w + 3, hi) : Math.min(key + gop - 1, hi);
+    for (let i = from; i <= Math.max(w, to); i++) if (!this.feed(i)) break;
+  }
+
+  private feed(i: number) {
+    if (!this.samples[i]) return false;
+    if (!this.decoder || this.decoder.state === "closed") {
+      if (this.failures > 6) return false;
+      this.tickets.clear();
+      this.decoder = new VideoDecoder({
+        output: (f) => void this.receive(f),
+        error: () => {
+          // iOS reclaims decoders in the background; start a new one on demand.
+          this.failures++;
+          this.decoder = undefined;
+          this.lastFed = -2;
+          this.tickets.clear();
+          if (!this.live && this.failures > 3) this.onFail();
+        },
+      });
+      this.decoder.configure(this.config(this.head!));
+      if (i % this.head!.gop) return false;
+    }
+    const id = ++this.ticket;
+    if (!this.tickets.size) this.lastOut = performance.now();
+    this.tickets.set(id, i);
+    this.decoder.decode(
+      new EncodedVideoChunk({
+        type: i % this.head!.gop ? "delta" : "key",
+        timestamp: id * 1000,
+        data: this.samples[i],
+      }),
+    );
+    this.lastFed = i;
+    return true;
+  }
+
+  private async receive(f: VideoFrame) {
+    const id = Math.round(f.timestamp / 1000);
+    const i = this.tickets.get(id);
+    this.lastOut = performance.now();
+    const c = this.x < 0 ? this.target : this.x;
+    if (i === undefined || this.pics.has(i) || Math.abs(i - c) > AHEAD + 8) {
+      this.tickets.delete(id);
+      f.close();
+      return;
+    }
+    try {
+      const planar = f.format === "NV12" || f.format === "I420";
+      if (!planar) throw new Error(`format ${f.format}`);
+      const size = f.allocationSize();
+      let buf = this.pool.pop();
+      if (!buf || buf.length !== size) buf = new Uint8Array(size);
+      const planes = await f.copyTo(buf);
+      this.pics.set(i, { buf, planes, nv12: f.format === "NV12", full: !!f.colorSpace.fullRange });
+    } catch (e) {
+      if (!this.live && ++this.failures > 3) {
+        console.info("Hero falls back to the still:", (e as Error).message);
+        this.onFail();
+      }
+    } finally {
+      this.tickets.delete(id);
+      f.close();
+    }
+  }
+
+  private upload(slot: { frame: number; tex: WebGLTexture[] }, i: number) {
+    const gl = this.gl!;
+    const { w, h } = this.head!;
+    const p = this.pics.get(i)!;
+    const put = (k: number, plane: number, cw: number, ch: number, rg: boolean) => {
+      const { offset, stride } = p.planes[plane];
+      gl.activeTexture(gl.TEXTURE0 + 7);
+      gl.bindTexture(gl.TEXTURE_2D, slot.tex[k]);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rg ? stride / 2 : stride);
+      gl.texImage2D(gl.TEXTURE_2D, 0, rg ? gl.RG8 : gl.R8, cw, ch, 0, rg ? gl.RG : gl.RED, gl.UNSIGNED_BYTE, p.buf, offset);
+    };
+    put(0, 0, w, h, false);
+    put(1, 1, w / 2, h / 2, p.nv12);
+    if (!p.nv12) put(2, 2, w / 2, h / 2, false);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    gl.uniform1i(this.loc.nv12, p.nv12 ? 1 : 0);
+    gl.uniform1i(this.loc.full, p.full ? 1 : 0);
+    slot.frame = i;
+  }
+
+  private draw(x: number) {
+    const gl = this.gl;
+    if (!gl) return;
+    let i = Math.floor(x);
+    let t = x - i;
+    if (t > 0.998) {
+      i++;
+      t = 0;
+    }
+    const sig = `${i}:${t.toFixed(3)}`;
+    if (sig === this.drawn) return;
+    const [s0, s1] = this.slots;
+    const a = s0.frame === i ? s0 : s1.frame === i ? s1 : s0.frame === i + 1 ? s1 : s0;
+    if (a.frame !== i) {
+      if (!this.pics.has(i)) return;
+      this.upload(a, i);
+    }
+    const b = a === s0 ? s1 : s0;
+    if (t > 0) {
+      if (b.frame !== i + 1) this.upload(b, i + 1);
+      if (this.flowFrame !== i) {
+        gl.activeTexture(gl.TEXTURE6);
+        gl.bindTexture(gl.TEXTURE_2D, this.flowTex!);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8_SNORM, this.head!.gw, this.head!.gh, 0, gl.RG, gl.BYTE, this.flows[i]);
+        this.flowFrame = i;
+      }
+    }
+    a.tex.forEach((tx, k) => {
+      gl.activeTexture(gl.TEXTURE0 + k);
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+    });
+    b.tex.forEach((tx, k) => {
+      gl.activeTexture(gl.TEXTURE3 + k);
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+    });
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, this.flowTex!);
+    gl.uniform1f(this.loc.t, t);
+    gl.uniform1f(this.loc.scale, this.head!.fs[i]);
+    gl.uniform1f(this.loc.seed, Math.floor(x * 12) % 1024);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.drawn = sig;
+    this.live = true;
+  }
+
+  /** Free decoded pictures while the hero is off screen. */
+  rest() {
+    this.pics.clear();
+    this.pool = [];
+  }
+
+  destroy() {
+    this.abort.abort();
+    this.canvas.removeEventListener("webglcontextlost", this.lost);
+    this.canvas.removeEventListener("webglcontextrestored", this.restored);
+    if (this.decoder && this.decoder.state !== "closed") this.decoder.close();
+    this.rest();
+  }
+}

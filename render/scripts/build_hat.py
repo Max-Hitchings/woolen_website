@@ -45,6 +45,7 @@ for j in (nr - 1, nr - 2, nr - 3): Nn[:, j] = [0, 0, -1]
 def mat(name): m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes.clear(); return m, m.node_tree.nodes, m.node_tree.links
 def obj(name, data, m): o = bpy.data.objects.new(name, data); data.materials.append(m); bpy.context.scene.collection.objects.link(o); return o
 SW = np.array([0.5583, 0.4851, 0.4125])      # #C5B9AC in linear light
+SW = SW * [.935, 1, 1.075]                    # light bouncing between fibres warms the wool; this brings it back to the swatch
 
 # ------------------------------------------------ materials
 def wool(name, gain, fibre=True, spec=.10):
@@ -57,7 +58,7 @@ def wool(name, gain, fibre=True, spec=.10):
     else:
         tc = n.new('ShaderNodeTexCoord'); no = n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 90; no.inputs['Detail'].default_value = 6
         l.new(tc.outputs['Object'], no.inputs['Vector']); cr = n.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = .32; cr.color_ramp.elements[1].position = .7
-        cr.color_ramp.elements[0].color = (.62, .60, .57, 1); cr.color_ramp.elements[1].color = (1, 1, 1, 1); l.new(no.outputs[0], cr.inputs[0]); l.new(cr.outputs[0], mul.inputs[7])
+        cr.color_ramp.elements[0].color = (.80, .79, .78, 1); cr.color_ramp.elements[1].color = (1, 1, 1, 1); l.new(no.outputs[0], cr.inputs[0]); l.new(cr.outputs[0], mul.inputs[7])
     di = n.new('ShaderNodeBsdfDiffuse'); tr = n.new('ShaderNodeBsdfTranslucent'); gl = n.new('ShaderNodeBsdfAnisotropic'); gl.inputs['Roughness'].default_value = .42; gl.inputs['Color'].default_value = (1, .97, .93, 1)
     for s in (di, tr): l.new(mul.outputs[2], s.inputs['Color'])
     m1 = n.new('ShaderNodeMixShader'); m1.inputs[0].default_value = .42 if fibre else 0
@@ -67,7 +68,7 @@ def wool(name, gain, fibre=True, spec=.10):
         b = n.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .5; b.inputs['Distance'].default_value = .0012
         n2 = n.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 160; n2.inputs['Detail'].default_value = 5; l.new(tc.outputs['Object'], n2.inputs['Vector']); l.new(n2.outputs[0], b.inputs['Height']); l.new(b.outputs[0], di.inputs['Normal'])
     l.new(m2.outputs[0], out.inputs[0]); return m
-FELT, FIB, THR, STI = wool('felt', 1.25, False), wool('fibre', 1.42), wool('thread', 1.42, spec=.30), wool('stitch', 1.38, spec=.20)
+FELT, FIB, THR, STI = wool('felt', 1.32, False), wool('fibre', 1.50), wool('thread', 1.42, spec=.30), wool('stitch', 1.38, spec=.20)
 
 # ------------------------------------------------ shell mesh
 i, j = np.meshgrid(np.arange(nt), np.arange(nr - 1), indexing='ij'); a = i * nr + j; b = ((i + 1) % nt) * nr + j
@@ -109,7 +110,7 @@ def grow(P, N, L, Hh, kind, k, curl):
     else: h = -.05 + Hh[:, None] * (u ** .75) * (1 - .35 * u ** 3) + .10 * Hh[:, None] * np.sin(7 * u + p1)
     return P[:, None] + x[..., None] * t[:, None] + y[..., None] * b[:, None] + h[..., None] * N[:, None]
 def tint(P, n, spread=.13):
-    m = 1 + .10 * H.noise(P, 5.5, 31) + .07 * H.noise(P, 1.9, 32) + rng.normal(0, spread, n)
+    m = 1 + .045 * H.noise(P, 6.5, 31) + .06 * H.noise(P, 1.9, 32) + rng.normal(0, spread, n)
     r = rng.random(n); m = np.where(r < .05, m * .62, m); m = np.where(r > .94, m * 1.22, m); warm = rng.normal(0, .02, n)
     return np.clip(np.stack([m * (1 + warm), m, m * (1 - warm * 1.4)], -1), .25, 1.5)
 def clear(P, N, bl, hgt):
@@ -175,6 +176,6 @@ def stitch(face, a_line, name, lift):
     f = rope(P + h[..., None] * N + side[..., None] * sd, N, .170, 3, 9, 5.2, k); m = len(f); t_ = np.clip(np.tile(1 + rng.normal(0, .04, n), 27) + rng.normal(0, .05, m), .6, 1.3)[:, None] * np.ones(3)
     curves(name, f, np.full(k, .021), STI, t_); say(name, n)
 st_X, _, _ = H.stitch_length(g)
-stitch(0, H.STITCH_A, 'stitch_out', -.20); stitch(2, H.STITCH_A, 'stitch_in', -.18)
+stitch(0, H.STITCH_A, 'stitch_out', -.20); stitch(2, H.STITCH_A, 'stitch_in', .02)
 np.savez(os.path.join(HERE, '../work/hat_meta.npz'), logo=on_surface(np.array([[0., 2.7]]))[0][0], stitch=st_X[np.argmin(abs(phi))], size=np.ptp(V, axis=(0, 1)))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT), compress=False); say('saved', os.path.getsize(OUT) // 2 ** 20, 'MB')

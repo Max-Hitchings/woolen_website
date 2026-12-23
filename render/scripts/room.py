@@ -88,11 +88,11 @@ def build(fmt):
 def settings(W, H, spp, pct=100, dn=False):
     S = bpy.context.scene; S.render.engine = 'CYCLES'; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'METAL'; pr.get_devices()
     for d in pr.devices: d.use = d.type == 'METAL'
-    c = S.cycles; c.device = 'GPU'; c.samples = spp; c.use_adaptive_sampling = False; c.max_bounces = 8; c.diffuse_bounces = 4; c.glossy_bounces = 2; c.transmission_bounces = 4; c.transparent_max_bounces = 4; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 4; c.sample_clamp_direct = 12
+    c = S.cycles; c.device = 'GPU'; c.samples = spp; c.use_adaptive_sampling = False; c.max_bounces = 6; c.diffuse_bounces = 4; c.glossy_bounces = 2; c.transmission_bounces = 4; c.transparent_max_bounces = 4; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 4; c.sample_clamp_direct = 12
     S.cycles_curves.shape = 'RIBBONS'; S.render.hair_type = 'STRIP'; c.pixel_filter_type = 'BLACKMAN_HARRIS'; c.filter_width = 1.35; S.render.use_persistent_data = True
     S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = W, H, pct
-    c.use_denoising = dn; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_use_gpu = True; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'
-    i = S.render.image_settings; i.file_format = 'OPEN_EXR'; i.color_depth = '16'; i.exr_codec = 'ZIP'; i.color_mode = 'RGBA'
+    S.render.use_border = False; c.use_denoising = dn; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_use_gpu = True; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'
+    i = S.render.image_settings; i.file_format = 'OPEN_EXR_MULTILAYER'; bpy.context.view_layer.cycles.denoising_store_passes = dn; i.color_depth = '16'; i.exr_codec = 'ZIP'; i.color_mode = 'RGBA'
 
 def pose(cam, loc, at, width, dist=None, shift=(0, 0), D=.2, focus=None, roll=0):
     """width = scene units spanned by the frame at the target; shift in frame fractions (x of width, y of width)."""
@@ -105,13 +105,19 @@ def place_hat(pos, yaw, tilt=0, roll=0, axis_yaw=0):
     h = bpy.data.objects['hat_felt']; h.rotation_mode = 'QUATERNION'
     M = Matrix.Rotation(roll, 3, 'Y') @ Matrix.Rotation(tilt, 3, 'X') @ Matrix.Rotation(math.pi + yaw, 3, 'Z'); h.rotation_quaternion = M.to_quaternion(); h.location = pos
 
+RAW = .45      # share of undenoised fibre detail kept in the final image
 def grade(rgb, ev=0., wb=(1, 1, 1), sh=.62):
     x = np.clip(rgb * 2 ** ev * np.array(wb), 0, None); x = np.where(x < sh, x, sh + (1 - sh) * (1 - np.exp(-(x - sh) / (1 - sh)))); 
     return np.where(x <= .0031308, 12.92 * x, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - .055)
 
 def load(path):
     import OpenImageIO as oiio
-    i = oiio.ImageInput.open(path); s = i.spec(); a = np.array(i.read_image(0, s.nchannels, 'float')).reshape(s.height, s.width, s.nchannels); i.close(); return a
+    i = oiio.ImageInput.open(path); s = i.spec(); a = np.array(i.read_image(0, s.nchannels, 'float')).reshape(s.height, s.width, s.nchannels); i.close(); n = list(s.channelnames)
+    get = lambda p: a[..., [n.index(k) for c in p[1] for k in n if k.endswith(p[0] + '.' + c)][:len(p[1])]]
+    if s.nchannels <= 4: return a
+    c = get(('Combined', 'RGBA')) if any(k.endswith('Combined.A') for k in n) else get(('Combined', 'RGB'))
+    if any('Noisy Image' in k for k in n): c = c.copy(); c[..., :3] = c[..., :3] * (1 - RAW) + get(('Noisy Image', 'RGB')) * RAW
+    return c
 
 def save(path, a):
     import OpenImageIO as oiio

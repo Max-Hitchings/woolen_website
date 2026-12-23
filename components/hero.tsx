@@ -1,38 +1,212 @@
 "use client";
 
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { canPlayFilm, HeroFilm } from "@/lib/hero-film";
+
+const ALT =
+  "Woolen merino wool sauna hat resting on a wooden sauna bench in warm, low light";
+
+/** Captions are timed in shot time (0..1), so they always match what is on screen. */
+const CAPTIONS = [
+  { from: 0.3, to: 0.43, text: "100% merino wool felt, five millimetres thick." },
+  { from: 0.47, to: 0.62, text: "The brim is folded under and stitched all the way round." },
+  { from: 0.9, to: 2, text: "Embroidered in thread matched to the wool." },
+];
+
+/** Wide screens get their own film; everything portrait gets the iPhone one. */
+const WIDE = "(min-aspect-ratio: 1/1)";
+
+const ramp = (x: number, a: number, b: number) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
 
 export default function Hero() {
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const intro = useRef<HTMLDivElement>(null);
+  const captions = useRef<(HTMLParagraphElement | null)[]>([]);
+  const [still, setStill] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const wide = matchMedia(WIDE);
+    let film: HeroFilm | undefined;
+    let raf = 0;
+    let last = 0;
+    let onScreen = false;
+    let shown = -1;
+
+    const paint = (u: number, live: boolean) => {
+      const key = Math.round(u * 5000) + (live ? 0.5 : 0);
+      if (key === shown) return;
+      shown = key;
+      const out = ramp(u, 0.03, 0.115);
+      const el = intro.current!;
+      el.style.opacity = String(1 - out);
+      el.style.transform = `translate3d(0, ${-out * 18}px, 0)`;
+      el.style.visibility = out === 1 ? "hidden" : "visible";
+      CAPTIONS.forEach((c, i) => {
+        const p = captions.current[i]!;
+        const inn = ramp(u, c.from, c.from + 0.035);
+        const off = ramp(u, c.to - 0.03, c.to);
+        p.style.opacity = String(inn * (1 - off));
+        p.style.transform = `translate3d(0, ${(1 - inn) * 14 - off * 10}px, 0)`;
+        p.style.visibility = inn * (1 - off) === 0 ? "hidden" : "visible";
+      });
+      stage.current!.dataset.tone = u < 0.235 ? "dark" : "light";
+    };
+
+    const nav = () => {
+      const box = section.current!.getBoundingClientRect();
+      const tone = box.bottom > 72 ? stage.current!.dataset.tone : undefined;
+      if (root.dataset.hero === tone) return;
+      if (tone) root.dataset.hero = tone;
+      else delete root.dataset.hero;
+    };
+
+    const progress = () => {
+      const box = section.current!.getBoundingClientRect();
+      const travel = box.height - stage.current!.offsetHeight;
+      return travel > 0 ? Math.min(Math.max(-box.top / travel, 0), 1) : 0;
+    };
+
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (film) {
+        film.tick(progress(), dt);
+        if (film.live) {
+          canvas.current!.style.opacity = "1";
+          paint(film.u, true);
+        }
+      }
+      nav();
+    };
+
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
+    const fallBack = () => {
+      stop();
+      film?.destroy();
+      film = undefined;
+      setStill(true);
+      paint(0, false);
+      nav();
+    };
+
+    const start = () => {
+      film?.destroy();
+      film = undefined;
+      shown = -1;
+      canvas.current!.style.opacity = "0";
+      paint(0, false);
+      if (reduced.matches || !canPlayFilm()) return fallBack();
+      setStill(false);
+      film = new HeroFilm(
+        canvas.current!,
+        `/hero/${wide.matches ? "desktop" : "iphone"}.film`,
+        fallBack,
+      );
+      void film.load();
+      if (onScreen && !raf) raf = requestAnimationFrame(frame);
+    };
+
+    const watch = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      if (onScreen && film && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      } else if (!onScreen && raf) {
+        stop();
+        nav();
+        film?.rest();
+      }
+    });
+    watch.observe(section.current!);
+    start();
+    reduced.addEventListener("change", start);
+    wide.addEventListener("change", start);
+    window.addEventListener("scroll", nav, { passive: true });
+
+    return () => {
+      stop();
+      watch.disconnect();
+      reduced.removeEventListener("change", start);
+      wide.removeEventListener("change", start);
+      window.removeEventListener("scroll", nav);
+      film?.destroy();
+      delete root.dataset.hero;
+    };
+  }, []);
+
   return (
-    <section className="relative w-full h-[100svh] overflow-hidden">
-      <Image
-        src="/images/hero.jpeg"
-        alt="Woolen merino wool sauna hat on a wooden sauna bench with steam rising in the background"
-        fill
-        priority
-        className="object-cover"
-        sizes="100vw"
-      />
+    <section
+      ref={section}
+      className="hero-track relative w-full bg-cream"
+      data-still={still || undefined}
+    >
+      <div
+        ref={stage}
+        data-tone="dark"
+        className="group sticky top-0 h-lvh w-full overflow-hidden bg-cream"
+      >
+        <picture>
+          <source media={WIDE} srcSet="/hero/desktop.avif" type="image/avif" />
+          <source media={WIDE} srcSet="/hero/desktop.jpg" />
+          <source srcSet="/hero/iphone.avif" type="image/avif" />
+          {/* The still and the film share one framing, so they must be fitted identically. */}
+          <img
+            src="/hero/iphone.jpg"
+            alt={ALT}
+            fetchPriority="high"
+            decoding="sync"
+            className="hero-picture"
+          />
+        </picture>
+        <canvas ref={canvas} aria-hidden="true" className="hero-picture opacity-0" />
 
-      {/* Bottom overlay */}
-      <div className="absolute bottom-0 left-0 right-0 px-6 pb-8 pt-10 bg-gradient-to-t from-charcoal/85 via-charcoal/40 to-transparent">
-        <h1 className="font-serif font-light text-[32px] leading-[1.15] text-off-white mb-3 -tracking-[0.01em]">
-          Made for
-          <br />
-          modern rituals
-        </h1>
-
-        <p className="text-sm font-light text-off-white/75 leading-relaxed mb-6 max-w-[300px]">
-          Protect your hair, skin and health. Extend every session.
-        </p>
-
-        <a
-          href="#waitlist"
-          className="inline-flex items-center gap-2 border border-sand/80 bg-transparent text-off-white rounded-[3px] px-8 py-3.5 font-sans text-[13px] font-medium tracking-[0.12em] uppercase transition-colors hover:bg-sand/20"
-        >
-          Join the waitlist
-          <span aria-hidden="true">&rarr;</span>
-        </a>
+        {/* Copy is laid out in the small viewport, so Safari's toolbar never moves it. */}
+        <div className="absolute inset-x-0 top-0 h-svh px-6 pb-7 lg:px-[7vw] lg:pb-[9vh]">
+          <div className="relative flex h-full flex-col justify-end lg:max-w-[30rem] lg:justify-center">
+            <div className="grid items-end lg:items-center">
+              <div ref={intro} className="[grid-area:1/1]">
+                <h1 className="font-serif text-[44px] font-light leading-[1.04] tracking-[-0.015em] text-off-white lg:text-[clamp(56px,5.6vw,104px)]">
+                  Made for
+                  <br />
+                  modern rituals
+                </h1>
+                <p className="mt-4 max-w-[19rem] text-[15px] font-light leading-relaxed text-off-white/85 lg:mt-6 lg:max-w-[24rem] lg:text-[17px]">
+                  Protect your hair, skin and health. Extend every session.
+                </p>
+              </div>
+              {CAPTIONS.map((c, i) => (
+                <p
+                  key={c.text}
+                  ref={(el) => {
+                    captions.current[i] = el;
+                  }}
+                  className="invisible max-w-[20rem] font-serif text-[27px] font-normal leading-[1.18] text-charcoal opacity-0 [grid-area:1/1] lg:max-w-[23rem] lg:text-[clamp(32px,2.7vw,48px)]"
+                >
+                  {c.text}
+                </p>
+              ))}
+            </div>
+            <a
+              href="#waitlist"
+              className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-off-white px-8 text-[13px] font-medium uppercase tracking-[0.12em] text-charcoal transition-colors duration-700 hover:bg-cream group-data-[tone=light]:bg-charcoal group-data-[tone=light]:text-off-white sm:w-auto sm:self-start lg:mt-9"
+            >
+              Join the waitlist
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );

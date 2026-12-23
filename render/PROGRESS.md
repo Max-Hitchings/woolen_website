@@ -9,10 +9,17 @@
 - Final look: blend of raw and denoised Cycles output (denoised alone goes waxy).
 - Delivery idea: short-GOP video decoded with WebCodecs, plus a small motion field so in-between scroll positions are drawn, not stepped.
 
-## How to run
-- `blender -b --factory-startup -P scripts/build_hat.py -- 1.0` -> work/hat.blend
-- `blender -b work/hat.blend -P scripts/server.py` then pipe python into `scripts/job.sh name`
+- Speed lessons: Cycles light linking is ~10x slower on this GPU (use separate light passes); keep the hat static and move the world, so the fibre index is not rebuilt.
+- Passes per frame: T = studio light on hat, H = sauna light on hat, B = set with hat shadow. `comp.py` mixes them, adds vapour and cream.
+- One persistent CTA: cream on the dark set, charcoal once the scene is light. Captions follow shot time, not scroll.
+
+## How to run (from render/scripts)
+- Build hat: `blender -b --factory-startup -P build_hat.py -- 1.0` -> work/hat.blend
+- Schedule: `motion.schedule(fmt, step)` -> work/us_m.npy (147 frames), work/us_d.npy (111)
+- Render (resumable): `blender -b ../work/hat.blend -P batch.py -- m ../work/us_m.npy ../work/fm 64 100 48`
+- Composite: `python3 comp.py m ../work/fm ../work/cm`
+- Pack: `DYLD_LIBRARY_PATH=/Applications/OBS.app/Contents/Frameworks python3 pack.py m ../work/cm ../../public/hero/iphone.film 22`
 - CC0 textures (Poly Haven: cherry_veneer, red_oak_veneer 4k) go in work/tex
 
 ## Status
-- [x] hat, [x] sauna set first pass, [ ] choreography, [ ] player, [ ] approval, [ ] finals, [ ] checks
+- [x] hat, [x] set, [x] choreography, [x] player written, [ ] approval, [ ] finals, [ ] checks
