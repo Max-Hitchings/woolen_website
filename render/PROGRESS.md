@@ -33,3 +33,8 @@
 - Safari bands: fixed strips are replaced on each colour step (`Strips` in `components/hero.tsx`), because Safari reads each element's colour only once.
 - Dissolve pacing is blended in square-root light and measured with `page.mjs smooth`; the peak sits near u .25.
 - iPhone Safari plays the film over plain http on the local network (checked in the simulator), so a real phone can open `http://<Mac address>:3100`. Chrome needs https or localhost.
+
+## Finals
+- 23 Dec: approved for iPhone first, then show the user before desktop.
+- `render/scripts/final.sh m` renders `us_mf.npy` into `work/fm` (56 / 100% / 64). It restarts Blender every 20 passes: one long run grew to 13 GB, filled swap and the disk, and slowed from 20 s to 80 s a pass. Just run it again to resume. Desktop: make `us_df.npy`, then `final.sh d`.
+- The lift (u < .17) has twice the frames, to stop pale slivers under the brim as it leaves the bench.
