@@ -1,4 +1,4 @@
-"""Predict a rendered frame from its neighbours exactly as the shader does, and score it. python3 flowtest.py <m|d> <frames dir> <i,i,...> [out.png]"""
+"""Predict a rendered frame from its neighbours as the shader does (without its background correction), and score it. python3 flowtest.py <m|d> <frames dir> <i,i,...> [out.png]"""
 import sys, os, numpy as np, motion
 from PIL import Image
 def spline(f, H, W):
@@ -12,9 +12,10 @@ def samp(a, x, y):
     H, W = a.shape[:2]; x = np.clip(x, 0, W - 1.001); y = np.clip(y, 0, H - 1.001); i, j = y.astype(int), x.astype(int); f, g = (y - i)[..., None], (x - j)[..., None]
     return (a[i, j] * (1 - g) + a[i, j + 1] * g) * (1 - f) + (a[i + 1, j] * (1 - g) + a[i + 1, j + 1] * g) * f
 def st(x, a, b): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
+def within(p, H, W): x, y = (p[0] + .5) / W, (p[1] + .5) / H; return (st(x, 0, .015) * st(1 - x, 0, .015) * st(y, 0, .015) * st(1 - y, 0, .015) + 1e-3)[..., None]
 def mid(A, B, f, t=.5, ma=None, mb=None):
     """f = (hat field, set field); ma, mb = low-res hat outlines of the two frames."""
-    H, W = A.shape[:2]; yy, xx = np.mgrid[:H, :W].astype('f4'); d = spline(f[0], H, W) * W; pa, pb = (xx - d[..., 0] * t, yy - d[..., 1] * t), (xx + d[..., 0] * (1 - t), yy + d[..., 1] * (1 - t)); hat = samp(A, *pa) * (1 - t) + samp(B, *pb) * t
+    H, W = A.shape[:2]; yy, xx = np.mgrid[:H, :W].astype('f4'); d = spline(f[0], H, W) * W; pa, pb = (xx - d[..., 0] * t, yy - d[..., 1] * t), (xx + d[..., 0] * (1 - t), yy + d[..., 1] * (1 - t)); ia, ib = (1 - t) * within(pa, H, W), t * within(pb, H, W); hat = (samp(A, *pa) * ia + samp(B, *pb) * ib) / (ia + ib)
     if ma is None or f[1] is None: return hat
     h, w = ma.shape; M = lambda m, p: samp(m[..., None], (p[0] + .5) * w / W - .5, (p[1] + .5) * h / H - .5)
     d = spline(f[1], H, W) * W; qa, qb = (xx - d[..., 0] * t, yy - d[..., 1] * t), (xx + d[..., 0] * (1 - t), yy + d[..., 1] * (1 - t)); wa = (1 - t) * (1 - st(M(ma, qa), 0, .12)) + 1e-4; wb = t * (1 - st(M(mb, qb), 0, .12)) + 1e-4
