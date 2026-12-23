@@ -2,7 +2,7 @@
 schedule(fmt) → u for every rendered frame, spaced so nothing moves further than a set distance between neighbours.
 flow(fmt, u0, u1) → two coarse fields (GH, GW, 2), hat and set: movement in frame-width units from u0 to u1, at the midpoint."""
 import numpy as np, choreo as C, hatgeo as H
-SIZE = dict(m=(1206, 2622), d=(2560, 1440)); GRID = dict(m=(24, 52), d=(52, 30))
+SIZE = dict(m=(1206, 2622), d=(2560, 1440)); GRID = dict(m=(36, 78), d=(80, 45)); ROOM = dict(m=(24, 52), d=(52, 30)); EDGE = 20
 YAW = .0105
 _g = None
 def hat():
@@ -21,13 +21,36 @@ def flow(fmt, u0, u1, grid=None):
     k = 4; gx, gy = gw * k, gh * k; ix = np.floor(q[:, 0] / W * gx).astype(int); iy = np.floor(q[:, 1] / Hh * gy).astype(int); ok = vis & (ix >= 0) & (ix < gx) & (iy >= 0) & (iy < gy)
     zb = np.full((gy, gx), 1e9); np.minimum.at(zb, (iy[ok], ix[ok]), z[ok]); ok &= np.where(ok, z <= zb[np.clip(iy, 0, gy - 1), np.clip(ix, 0, gx - 1)] + .12, False)
     acc = np.zeros((gy, gx, 3)); np.add.at(acc, (iy[ok], ix[ok]), np.concatenate([f[ok], np.ones((ok.sum(), 1))], 1)); cov = acc[..., 2] > 0
-    out = _fill(acc).reshape(gh, k, gw, k, 2).mean((1, 3)) / W
+    # Fit the hat's field to the visible points. The outline moves with the wool that is just turning out of sight there,
+    # not with the wool beside it, so those points count most; otherwise the hat's edge ghosts between frames.
+    V = sm['loc'] - X; solid = ~_grow(~_grow(cov, 1), 1); rim = _grow(~solid, 2)[np.clip(iy, 0, gy - 1), np.clip(ix, 0, gx - 1)] & (np.abs((N * V).sum(1)) / np.linalg.norm(V, axis=1) < .3); cell = np.bincount(iy[ok] * gx + ix[ok], minlength=gx * gy)[iy[ok] * gx + ix[ok]]
+    e = project(sm, X + .02 * N, W, Hh)[0] - q; e = e / np.maximum(np.hypot(*e.T), 1e-6)[:, None]      # which way is across the outline
+    base = _fill(acc).reshape(gh, k, gw, k, 2).mean((1, 3)) / W; pt = q[ok] / [W, Hh]; bx, wx = _basis(pt[:, 0], gw); by, wy = _basis(pt[:, 1], gh)      # start from the plain average, correct it where the hat is
+    out = base + _fit(pt, f[ok] / W - np.einsum('nj,njic,ni->nc', wy, base[by[:, :, None], bx[:, None]], wx), 1. / cell, np.where(rim[ok], EDGE, 0.)[:, None] ** .5 * e[ok], gw, gh); gw, gh = ROOM[fmt] if grid is None else grid; gx, gy = gw * k, gh * k
     if u0 >= C.U_ROOM: return out, None
     # the set moves with the camera, not the hat, so it gets a field of its own
     yy, xx = np.meshgrid((np.arange(gy) + .5) / gy * Hh, (np.arange(gx) + .5) / gx * W, indexing='ij'); P = C.camera_matrix(sm, W, Hh); A = np.linalg.inv(P[:, :3]); d = np.stack([xx, yy, np.ones_like(xx)], -1) @ A.T; o = sm['loc']
     with np.errstate(all='ignore'): t0 = -o[2] / d[..., 2]; t1 = (4.44 - o[1]) / d[..., 1]; t2 = (-1.78 - o[1]) / d[..., 1]
     pb = o + d * t0[..., None]; bench = (t0 > 0) & (pb[..., 1] > -1.78) & (pb[..., 1] < 4.44); front = (t0 > 0) & (pb[..., 1] <= -1.78); T = np.where(bench, t0, np.where(front, t2, t1)); Y = (o + d * T[..., None]).reshape(-1, 3)
     return out, (project(s1, Y, W, Hh)[0] - project(s0, Y, W, Hh)[0]).reshape(gh, k, gw, k, 2).mean((1, 3)) / W
+def _grow(m, k):
+    for _ in range(k): p = np.pad(m, 1); m = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return m
+def _basis(x, n):
+    """cubic B-spline weights as the shader samples them: (len(x), 4) indices and weights."""
+    t = x * n - .5; i = np.floor(t).astype(int); t = t - i; w = np.stack([(1 - t) ** 3, 4 - 6 * t * t + 3 * t ** 3, 1 + 3 * t + 3 * t * t - 3 * t ** 3, t ** 3], 1) / 6; return np.clip(i[:, None] + np.arange(-1, 3), 0, n - 1), w
+_reg = {}
+def _smooth(gw, gh):
+    """what bending the field costs, as a dense matrix"""
+    if (gw, gh) not in _reg:
+        d = lambda n: -2 * np.eye(n) + np.eye(n, k=1) + np.eye(n, k=-1) + np.diag(np.r_[1, np.zeros(n - 2), 1]); L = np.kron(np.eye(gh), d(gw)) + np.kron(d(gh), np.eye(gw)); g = lambda n: (np.eye(n) - np.eye(n, k=1))[:-1]; G = np.concatenate([np.kron(np.eye(gh), g(gw)), np.kron(g(gh), np.eye(gw))]); _reg[gw, gh] = L.T @ L + .15 * G.T @ G      # the second part stops it running away beyond the hat
+    return _reg[gw, gh]
+def _fit(p, f, w, e, gw, gh, smooth=.3, hold=.05):
+    """least squares; w weighs every point, e adds weight to the movement across the outline only."""
+    ix, wx = _basis(p[:, 0], gw); iy, wy = _basis(p[:, 1], gh); n = gw * gh; K = (iy[:, :, None] * gw + ix[:, None]).reshape(-1, 16); B = (wy[:, :, None] * wx[:, None]).reshape(-1, 16)
+    P = lambda v, m=slice(None): np.bincount((K[m][:, :, None] * n + K[m][:, None]).ravel(), (B[m][:, :, None] * B[m][:, None] * v[m][:, None, None]).ravel(), n * n).reshape(n, n); R = lambda v: np.bincount(K.ravel(), (B * v[:, None]).ravel(), n)
+    m = np.abs(e).sum(1) > 0; S = smooth * _smooth(gw, gh) + hold * np.eye(n); D = P(w) + S; g = (e * f).sum(1); x = P(w * e[:, 0] * e[:, 1], m); M = np.block([[D + P(w * e[:, 0] ** 2, m), x], [x, D + P(w * e[:, 1] ** 2, m)]])
+    b = np.concatenate([R(w * (f[:, k] + e[:, k] * g)) for k in (0, 1)]); return np.linalg.solve(M, b).reshape(2, gh, gw).transpose(1, 2, 0)
 def _fill(a):
     """push-pull: average known motion outward into empty cells."""
     h, w = a.shape[:2]
