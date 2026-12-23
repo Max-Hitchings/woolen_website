@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Final render in short runs: a fresh Blender every 20 passes, because its memory grows with each one. Resumable.  final_m.sh <m|d>
+# Final render in short runs: a fresh Blender every 20 passes, so the swap it builds up is handed back. Resumable.  final_m.sh <m|d>
 cd /Users/maxhitchings/Projects/woolen_website/render/scripts
 F=${1:-m}; W=/Users/maxhitchings/Projects/woolen_website/render/work; L=$W/final_$F.log
 while true; do

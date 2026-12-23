@@ -66,7 +66,7 @@ def batch(fmt, us, out, spp, pct, bspp, fibres=True, dn=True, log=print):
     """Resumable: every pass is its own file, and files that exist are skipped."""
     os.makedirs(out, exist_ok=True); np.save(out + '/us.npy', us); setup(fmt, spp, pct, dn, fibres); t0 = time.time(); done = 0
     jobs = [(m, i) for m in 'THB' for i, u in enumerate(us) if need(m, u) and not os.path.exists('%s/%s%03d.npz' % (out, m, i))]
-    left = len(jobs); jobs = jobs[:int(os.environ.get('PASSES', left))]      # Blender's memory grows with every pass, so long runs restart it
+    left = len(jobs); jobs = jobs[:int(os.environ.get('PASSES', left))]      # long runs restart Blender now and then to hand back swap
     log('LEFT %d' % left)
     for m, i in jobs:
         a = one(m, us[i], bspp if m == 'B' else spp, out + '/_%s.exr' % m); f = '%s/%s%03d' % (out, m, i)
