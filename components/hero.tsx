@@ -238,7 +238,7 @@ export default function Hero() {
                   ref={(el) => {
                     captions.current[i] = el;
                   }}
-                  className="invisible max-w-[12em] font-serif text-[clamp(27px,3.9vw,40px)] font-normal leading-[1.18] text-charcoal opacity-0 [grid-area:1/1] wide:max-w-[9.5em] wide:text-[clamp(28px,2.7vw,72px)]"
+                  className="invisible max-w-[12em] font-serif lining-nums text-[clamp(27px,3.9vw,40px)] font-normal leading-[1.18] text-charcoal opacity-0 [grid-area:1/1] wide:max-w-[9.5em] wide:text-[clamp(28px,2.7vw,72px)]"
                 >
                   {c.text}
                 </p>
