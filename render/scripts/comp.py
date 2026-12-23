@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 CREAM = np.array([0.9131, 0.8714, 0.8308])          # #F5F0EB in linear light
 WOOL = np.array([.925, .85, .795], 'f4')                # exposure and balance of the sauna light on the wool
 def wood(b): l = b @ np.array([.2126, .7152, .0722], 'f4'); sat = .93 - .30 * (1 - smooth(l, .015, .15)); return (l[..., None] + (b - l[..., None]) * sat[..., None]) * np.array([.95, .945, .925], 'f4')
-MASK = dict(m=(150, 326), d=(320, 180))
+MASK = dict(m=(150, 326), d=(320, 180)); FINE = 3, .07      # outlines are this much finer up to this moment, for the crisp contact shadow
 SMOKE = np.array([.63, .455, .29])
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def grade(x, sh=.92):
@@ -30,7 +30,7 @@ def backdrop(s, H, W):
 def clearing(s, H, W):
     """How far each pixel has turned to cream: vapour gathers behind the hat, then fills the frame."""
     m = 1 - s['room']; x, y, c = grid(s, H, W); n = vapour(x, y, s['u'] * 3.2); r = np.hypot((x - c[0]) * .8, (y - c[1] - .10) * .62)
-    f = 1.80 * m ** 1.05 - .80 * r * (1 - .3 * m) + .85 * (n - .5) * np.sin(np.pi * np.clip(m, 0, 1)) ** .6; f = smooth(f, 0, 1); f = np.where(m > .985, f + (1 - f) * (m - .985) / .015, f); return up(f[..., None], H, W)
+    f = 1.80 * m ** 1.05 - .80 * r * (1 - .3 * m) + .85 * (n - .5) * np.sin(np.pi * np.clip(m, 0, 1)) ** .6; f = smooth(f, 0, 1) * (1 - (1 - smooth(y, .20, .60)) * (1 - smooth(m, .45, .75)) * (W < H)); f = np.where(m > .985, f + (1 - f) * (m - .985) / .015, f); return up(f[..., None], H, W)
 def compose(s, h, b=None, back=None):
     """back: a list that receives the graded background without the hat."""
     H, W = h.shape[:2]; a = np.clip(h[..., 3:4], 0, 1); bg = backdrop(s, H, W)
@@ -81,10 +81,11 @@ def frame(a):
     fmt, src, dst, i, u = a; s = C.state(fmt, u); k = s['studio']; p = lambda m: '%s/%s%03d.npz' % (src, m, i); got = {m: unpack(p(m)) for m in 'TH' if os.path.exists(p(m))}
     if 'H' in got: got['H'][..., :3] *= WOOL
     h = got['H'] * (1 - k) + got['T'] * k if len(got) == 2 else (got.get('H') if 'H' in got else got['T']); b = wood(np.load(p('B'))['b'].astype('f4')) if os.path.exists(p('B')) else None
+    size = tuple(n * (FINE[0] if u < FINE[1] else 1) for n in MASK[fmt])
     if b is not None:       # hat outline, so the page can move hat and room separately between frames
-        Image.fromarray((np.clip(h[..., 3], 0, 1) * 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/a%03d.png' % (dst, i))
+        Image.fromarray((np.clip(h[..., 3], 0, 1) * 255).astype(np.uint8)).resize(size, Image.BOX).save('%s/a%03d.png' % (dst, i))
     h = finish(h, s, u); back = [] if b is not None else None; im = compose(s, h, b, back)
-    if back: Image.fromarray(np.clip(back[0] * 255 + .5, 0, 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/b%03d.png' % (dst, i))
+    if back: Image.fromarray(np.clip(back[0] * 255 + .5, 0, 255).astype(np.uint8)).resize(size, Image.BOX).save('%s/b%03d.png' % (dst, i))
     rng = np.random.default_rng(i); Image.fromarray(np.clip(im * 255 + rng.random(im.shape), 0, 255).astype(np.uint8)).save('%s/%03d.png' % (dst, i), compress_level=1); return i
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor

@@ -34,16 +34,20 @@ if __name__ == '__main__':
     # Side data: hat motion for every frame; set motion, hat outlines and a tiny background without the hat while the room is there. Delta-coded along rows and deflated.
     nr = 0
     while nr < n and all(os.path.exists(d + '/%s%03d.png' % (k, nr)) for k in 'ab'): nr += 1
-    hat, fs_ = q8(np.stack([f[0] for f in fl])); room, rs = q8(np.stack([f[1] if f[1] is not None else np.zeros((rh, rw, 2)) for f in fl[:nr]])); mk = np.stack([np.asarray(Image.open(d + '/a%03d.png' % i)) for i in range(nr)])
-    bk = np.stack([np.asarray(Image.open(d + '/b%03d.png' % i).convert('RGB')) for i in range(nr)]); bk = (bk.astype(int) + 2 >> 2).clip(0, 63).astype(np.uint8)      # 6 bits are plenty
-    # It only ever corrects a sliver beside the hat (elsewhere it cancels out), so keep a ring round the outline and drop the rest.
-    grow = lambda m, k: np.stack([np.asarray(Image.fromarray((x * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * k + 1))) > 0 for x in m]); far = max(mk.shape[1:]) // 25
-    near = grow(mk > 0, far) & grow(mk < 250, far); near[:-1] |= near[1:]; near[1:] |= near[:-1]; bk[~near] = 0
-    dl = lambda a, ax: np.diff(a.astype(np.int16), axis=ax, prepend=0).astype(np.uint8).tobytes(); z = zlib.compressobj(9, zlib.DEFLATED, -15); side = z.compress(dl(hat, 2) + dl(room, 2) + dl(mk, 2) + dl(bk, 2)) + z.flush()
-    H = dict(w=size[0], h=size[1], codec=codec, desc=base64.b64encode(desc).decode(), gop=GOP, gw=gw, gh=gh, rw=rw, rh=rh, mw=mk.shape[2], mh=mk.shape[1], bw=bk.shape[2], bh=bk.shape[1], room=nr, side=len(side), u=[round(float(x), 6) for x in us], s=[len(x[0]) for x in o], fs=fs_, rs=rs, e=e)
+    hat, fs_ = q8(np.stack([f[0] for f in fl])); room, rs = q8(np.stack([f[1] if f[1] is not None else np.zeros((rh, rw, 2)) for f in fl[:nr]])); mk = [np.asarray(Image.open(d + '/a%03d.png' % i)) for i in range(nr)]; mh, mw = mk[-1].shape; fine = sum(m.shape[1] > mw for m in mk)
+    # The tiny background only ever corrects a sliver beside the hat (elsewhere it cancels out): keep a ring round the outline, in 6 bits, and drop the rest.
+    grow = lambda x, k: np.asarray(Image.fromarray((x * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * k + 1))) > 0; bk = []
+    ring = [grow(m > 0, max(m.shape) // 25) & grow(m < 250, max(m.shape) // 25) for m in mk]
+    for i in range(nr):
+        b = (np.asarray(Image.open(d + '/b%03d.png' % i).convert('RGB')).astype(int) + 2 >> 2).clip(0, 63).astype(np.uint8); keep = ring[i].copy()
+        for k in (i - 1, i + 1):
+            if 0 <= k < nr: keep |= np.asarray(Image.fromarray(ring[k]).resize(keep.shape[::-1], Image.NEAREST))
+        b[~keep] = 0; bk.append(b)
+    dl = lambda a, ax: np.diff(a.astype(np.int16), axis=ax, prepend=0).astype(np.uint8).tobytes(); z = zlib.compressobj(9, zlib.DEFLATED, -15); side = z.compress(dl(hat, 2) + dl(room, 2) + b''.join(dl(m, 1) for m in mk) + b''.join(dl(b, 1) for b in bk)) + z.flush()
+    H = dict(w=size[0], h=size[1], codec=codec, desc=base64.b64encode(desc).decode(), gop=GOP, gw=gw, gh=gh, rw=rw, rh=rh, mw=mw, mh=mh, fine=fine, scale=mk[0].shape[1] // mw, room=nr, side=len(side), u=[round(float(x), 6) for x in us], s=[len(x[0]) for x in o], fs=fs_, rs=rs, e=e)
     j = json.dumps(H, separators=(',', ':')).encode()
     with open(out, 'wb') as fo: fo.write(b'WFLM' + len(j).to_bytes(4, 'little') + j + side + b''.join(x[0] for x in o))
-    print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), 'side data %.0f kB (motion %.0f, background %.0f), first 8 frames %.0f kB' % (len(side) / 1e3, len(zlib.compress(dl(hat, 2), 9)) / 1e3, len(zlib.compress(dl(bk, 2), 9)) / 1e3, sum(len(x[0]) for x in o[:8]) / 1e3), '%.0fs' % (time.time() - t))
+    print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), 'side data %.0f kB (motion %.0f, background %.0f), first 8 frames %.0f kB' % (len(side) / 1e3, len(zlib.compress(dl(hat, 2), 9)) / 1e3, len(zlib.compress(b''.join(dl(b, 1) for b in bk), 9)) / 1e3, sum(len(x[0]) for x in o[:8]) / 1e3), '%.0fs' % (time.time() - t))
 def edges(film, d):
     """Refresh the edge colours of an existing film without encoding it again."""
     r = open(film, 'rb').read(); n = int.from_bytes(r[4:8], 'little'); H = json.loads(r[8:8 + n]); H['e'] = sum((edge(d + '/%03d.png' % i) for i in range(len(H['u']))), []); j = json.dumps(H, separators=(',', ':')).encode(); open(film, 'wb').write(r[:4] + len(j).to_bytes(4, 'little') + j + r[8 + n:])

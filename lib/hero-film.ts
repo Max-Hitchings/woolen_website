@@ -26,9 +26,9 @@ type Header = {
   rh: number;
   mw: number;
   mh: number;
-  /** Size of the tiny background. */
-  bw: number;
-  bh: number;
+  /** The first frames, with their crisp contact shadow, have outlines and backgrounds this many times finer. */
+  fine: number;
+  scale: number;
   /** Frames that still show the room. */
   room: number;
   /** Byte length of the deflated motion data. */
@@ -226,13 +226,23 @@ export class HeroFilm {
     const b = a + h.rw * h.rh * 2 * h.room;
     for (let i = 0; i < a; i++) if (i % (h.gw * 2) > 1) raw[i] += raw[i - 2];
     for (let i = a; i < b; i++) if ((i - a) % (h.rw * 2) > 1) raw[i] += raw[i - 2];
-    const c = b + h.mw * h.mh * h.room;
-    for (let i = b; i < c; i++) if ((i - b) % h.mw) raw[i] += raw[i - 1];
-    for (let i = c; i < raw.length; i++) if ((i - c) % (h.bw * 3) > 2) raw[i] += raw[i - 3];
+    const c = b + this.cell(h.room);
+    for (let f = 0; f < h.room; f++) {
+      const w = h.mw * (f < h.fine ? h.scale : 1);
+      const [m, n] = [this.cell(f), this.cell(f + 1)];
+      for (let i = m; i < n; i++) if ((i - m) % w) raw[b + i] += raw[b + i - 1];
+      for (let i = m * 3; i < n * 3; i++) if ((i - m * 3) % (w * 3) > 2) raw[c + i] += raw[c + i - 3];
+    }
     this.flows = new Int8Array(raw.buffer, 0, a);
     this.roomFlows = new Int8Array(raw.buffer, a, b - a);
     this.masks = raw.subarray(b, c);
     this.backs = raw.subarray(c);
+  }
+
+  /** Where frame f starts in the outlines; three times that in the backgrounds. */
+  private cell(f: number) {
+    const { mw, mh, fine, scale } = this.head!;
+    return mw * mh * (f + Math.min(f, fine) * (scale * scale - 1));
   }
 
   private config(h: Header): VideoDecoderConfig {
@@ -500,20 +510,21 @@ export class HeroFilm {
     if (t > 0) {
       if (b.frame !== i + 1) this.upload(b, i + 1);
       if (this.flowFrame !== i) {
-        const put = (k: number, src: ArrayBufferView, at: number) => {
+        const put = (k: number, src: ArrayBufferView, at: number, z = 1) => {
           gl.activeTexture(gl.TEXTURE6 + k);
           gl.bindTexture(gl.TEXTURE_2D, this.flowTex[k]);
           if (k < 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8_SNORM, k ? h.rw : h.gw, k ? h.rh : h.gh, 0, gl.RG, gl.BYTE, src, at);
-          else if (k > 3) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, h.bw, h.bh, 0, gl.RGB, gl.UNSIGNED_BYTE, src, at);
-          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, h.mw, h.mh, 0, gl.RED, gl.UNSIGNED_BYTE, src, at);
+          else if (k > 3) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, h.mw * z, h.mh * z, 0, gl.RGB, gl.UNSIGNED_BYTE, src, at);
+          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, h.mw * z, h.mh * z, 0, gl.RED, gl.UNSIGNED_BYTE, src, at);
         };
         put(0, this.flows, i * h.gw * h.gh * 2);
         if (room) {
           put(1, this.roomFlows, i * h.rw * h.rh * 2);
-          put(2, this.masks, i * h.mw * h.mh);
-          put(3, this.masks, (i + 1) * h.mw * h.mh);
-          put(4, this.backs, i * h.bw * h.bh * 3);
-          put(5, this.backs, (i + 1) * h.bw * h.bh * 3);
+          for (const k of [0, 1]) {
+            const z = i + k < h.fine ? h.scale : 1;
+            put(2 + k, this.masks, this.cell(i + k), z);
+            put(4 + k, this.backs, this.cell(i + k) * 3, z);
+          }
         }
         this.flowFrame = i;
       }
