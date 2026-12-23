@@ -37,7 +37,7 @@ The homepage is assembled in `app/page.tsx` from focused section components in `
 - Tailwind utility classes are used directly in components for layout, typography, color, and spacing.
 - Brand styling emphasizes muted earth tones, large whitespace, serif-led headings, and subtle overlays.
 - Framer Motion is installed but should be used sparingly and only for subtle transitions that fit the calm visual direction.
-- The homepage hero is the exception. `components/hero.tsx` pins a full-screen stage and maps scroll position to a pre-rendered product shot in `public/hero/`. The film is named after its content, so page code and film always match. `lib/hero-film.ts` draws it with WebGL, filling in the moments between rendered frames, and `lib/hero-decoder.worker.ts` decodes it with WebCodecs off the main thread. The opening still paints first and stays for reduced motion, for browsers without WebCodecs and, until its film is rendered, for wide screens.
+- The homepage hero is the exception. `components/hero.tsx` pins a full-screen stage and maps scroll position to a pre-rendered product shot in `public/hero/`. The film is named after its content, so page code and film always match. `lib/hero-film.ts` draws it with WebGL, filling in the moments between rendered frames, and `lib/hero-decoder.worker.ts` decodes it with WebCodecs off the main thread. The opening still paints first and stays for reduced motion and for browsers without WebCodecs. Upright and wide screens each have their own film and still.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow

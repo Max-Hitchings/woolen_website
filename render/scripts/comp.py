@@ -6,6 +6,7 @@ CREAM = np.array([0.9131, 0.8714, 0.8308])          # #F5F0EB in linear light
 WOOL = np.array([.925, .85, .795], 'f4')                # exposure and balance of the sauna light on the wool
 def wood(b): l = b @ np.array([.2126, .7152, .0722], 'f4'); sat = .93 - .30 * (1 - smooth(l, .015, .15)); return (l[..., None] + (b - l[..., None]) * sat[..., None]) * np.array([.95, .945, .925], 'f4')
 MASK = dict(m=(150, 326), d=(320, 180)); FINE = 3, .07      # outlines are this much finer up to this moment, for the crisp contact shadow
+GATHER = .55                                       # how strongly steam gathers into wisps on a wide frame
 SMOKE = np.array([.63, .455, .29])
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def grade(x, sh=.92):
@@ -20,7 +21,7 @@ def grid(s, H, W, n=240):
     A = max(1, W / H); y, x = np.meshgrid(np.linspace(0, H / W * A, int(n * H / W * A ** .5)), np.linspace(0, A, int(n * A ** .5)), indexing='ij'); c = C.camera_matrix(s, W, H) @ np.append(s['pos'], 1); c = c[:2] / c[2] / W * A; return x, y, c      # short side = 1
 def vapour(x, y, t):
     """Rising, folded wisps, 0..1."""
-    if x.max() > 1: x, y = x * .8, y * 1.25          # wide frame: rounder folds, or the wisps read as a curtain
+    if x.max() > 1: x, y = x * .8 - .3, y * 1.25          # wide frame: rounder folds, or the wisps read as a curtain
     else: x = x + .42                                 # a stretch of the pattern with no plume right under the hat
     wx = fbm(x * 1.5, y * .9 + t, t * .5, 3, 3); wy = fbm(x * 1.4 + 9, y * .8 + t, t * .5, 5, 3); return smooth(fbm(x * 1.7 + 1.1 * wx, y * .75 + t * 1.4 + .8 * wy, t * .6, 9, 5), -.18, .62)
 def backdrop(s, H, W):
@@ -30,12 +31,12 @@ def backdrop(s, H, W):
 def clearing(s, H, W):
     """How far each pixel has turned to cream: vapour gathers behind the hat, then fills the frame."""
     m = 1 - s['room']; x, y, c = grid(s, H, W); n = vapour(x, y, s['u'] * 3.2); r = np.hypot((x - c[0]) * .8, (y - c[1] - .10) * .62)
-    f = 1.80 * m ** 1.05 - .80 * r * (1 - .3 * m) + .85 * (n - .5) * np.sin(np.pi * np.clip(m, 0, 1)) ** .6; f = smooth(f, 0, 1) * (1 - (1 - smooth(y, .20, .60)) * (1 - smooth(m, .45, .75)) * (W < H)); f = np.where(m > .985, f + (1 - f) * (m - .985) / .015, f); return up(f[..., None], H, W)
+    f = 1.80 * m ** 1.05 - .80 * r * (1 - .3 * m) + (.85 if W < H else GATHER) * (n - .5) * np.sin(np.pi * np.clip(m, 0, 1)) ** .6; f = smooth(f, 0, 1) * (1 - (1 - (smooth(y, .20, .60) if W < H else smooth(y, -.05, .45))) * (1 - smooth(m, .45 if W < H else .30, .75 if W < H else .62))); f = np.where(m > .985, f + (1 - f) * (m - .985) / .015, f); return up(f[..., None], H, W)
 def compose(s, h, b=None, back=None):
     """back: a list that receives the graded background without the hat."""
     H, W = h.shape[:2]; a = np.clip(h[..., 3:4], 0, 1); bg = backdrop(s, H, W)
     if b is not None:
-        b = up(b, H, W); x, y, c = grid(s, H, W); A = max(1, W / H); v = vapour(x, y, s['u'] * 3.2); side = np.exp(-((x / A - .16) / .36) ** 2) * smooth(-y, -(c[1] + .35), -(c[1] - .55)) * .9 + .12
+        b = up(b, H, W); x, y, c = grid(s, H, W); A = max(1, W / H); v = vapour(x + (.375 if W > H else 0), y, s['u'] * 3.2); side = np.exp(-((x / A - .16) / .36) ** 2) * smooth(-y, -(c[1] + .35), -(c[1] - .55)) * .9 + .12
         k = up(((.17 + .10 * (1 - smooth(s['u'], 0, .12))) * v * side * (1 - smooth(y, c[1] + .1, c[1] + .5)))[..., None], H, W); b = b + (SMOKE - b) * k; q = clearing(s, H, W); mx = 4 * q * (1 - q); bg = (np.maximum(b, 0) ** .5 * (1 - q) + bg ** .5 * q) ** 2 * (1 + mx * np.array([.03, -.005, -.10], 'f4'))      # steam in warm light goes from amber to cream, never grey
     if back is not None: back.append(grade(bg))
     out = h[..., :3] + (1 - a) * bg

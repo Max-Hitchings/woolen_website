@@ -57,8 +57,7 @@ body {
   height: 100lvh;
 }
 
-/* Wide screens are listed here only until their own film is rendered. */
-@media (prefers-reduced-motion: reduce), (min-aspect-ratio: 1/1) {
+@media (prefers-reduced-motion: reduce) {
   .hero-track {
     height: 100lvh;
   }

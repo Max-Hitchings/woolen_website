@@ -20,13 +20,12 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The root layout suppresses hydration warnings on `<body>` so extension-injected body attributes do not trigger false-positive hydration mismatch errors during development.
 - The root layout now wraps the global Meta Pixel client component in a React `Suspense` boundary so Next.js 16 can prerender `/_not-found` without `useSearchParams()` causing a CSR bailout build error.
 - Next.js development config explicitly allows requests from `192.168.0.15` via `allowedDevOrigins`, supporting LAN-based local testing against the dev server.
-- The homepage hero is a scroll-driven film of the sauna hat on upright screens, with three short captions and the waitlist link on screen throughout. Reduced motion and unsupported browsers get its opening frame as a still.
+- The homepage hero is a scroll-driven film of the sauna hat, with separate compositions for upright and wide screens, three short captions and the waitlist link on screen throughout. Reduced motion and unsupported browsers get its opening frame as a still.
 
 ## Placeholder / Incomplete
 - Social proof appears to rely on placeholder-style content rather than production testimonials or partner proof.
 - Contact and policy pages exist, but the broader operational integrations behind them are not represented in code.
 - There is no automated test suite in the repo yet.
-- Wide screens show the hero's opening still; their own film is still being rendered.
 
 ## Known Gaps
 - Waitlist validation does not include rate limiting or operational monitoring.

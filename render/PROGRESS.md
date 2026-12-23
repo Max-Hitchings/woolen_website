@@ -45,3 +45,4 @@
 - `comp.py` `finish()` holds highlights, brings out the felt, smooths colour noise and gives the logo thread its sheen.
 - Films are named after their content (`public/hero/iphone-<first 8 of md5>.film`, set as `FILM` in `components/hero.tsx`). During a deploy an old page once met a new film at the same address and the hero froze; a new name per film rules that out. Delete the old file when adding a new one.
 - Final iPhone set: `us_mf4.npy` (179 frames), passes in `work/fm4`, graded in `work/cfm4`.
+- Final desktop set: `us_df4.npy` (141 frames), passes in `work/fd4`, graded in `work/cfd4`, film `public/hero/desktop-62f6bade.film`. Shown to the user before going live.

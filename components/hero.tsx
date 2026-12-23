@@ -42,8 +42,8 @@ class Strips {
 }
 
 /** Wide screens get their own film; everything portrait gets the iPhone one. */
-/** Named after its content, so a cached page never meets a film it cannot read. */
-const FILM = "/hero/iphone-06ec35ca.film";
+/** Named after their content, so a cached page never meets a film it cannot read. */
+const FILMS = { phone: "/hero/iphone-06ec35ca.film", wide: "/hero/desktop-62f6bade.film" };
 const WIDE = "(min-aspect-ratio: 1/1)";
 
 const ramp = (x: number, a: number, b: number) => {
@@ -153,10 +153,9 @@ export default function Hero() {
       shown = -1;
       canvas.current!.style.opacity = "0";
       paint(0, false);
-      // Wide screens keep the opening still until their own film is rendered (see also globals.css).
-      if (reduced.matches || wide.matches || !canPlayFilm()) return fallBack();
+      if (reduced.matches || !canPlayFilm()) return fallBack();
       setStill(false);
-      film = new HeroFilm(canvas.current!, FILM, fallBack);
+      film = new HeroFilm(canvas.current!, wide.matches ? FILMS.wide : FILMS.phone, fallBack);
       void film.load();
       if (onScreen && !raf) raf = requestAnimationFrame(frame);
     };
