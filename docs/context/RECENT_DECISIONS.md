@@ -1,5 +1,10 @@
 # Recent Decisions
 
+## 2026-12-23
+- Change: Built the hero as a pre-rendered film in its own `.film` format instead of a scrubbed video or live 3D.
+- Why: Individual wool fibres are far too heavy to draw live on a phone, and iPhone Safari cannot scrub a normal video smoothly. The format carries the hat's motion alongside the frames, so any scroll position can be drawn at 60 fps from about 170 frames.
+- Follow-up: Rebuild films with `render/scripts/pack.py`; a change to the format needs the matching change in `lib/hero-film.ts`.
+
 ## 2026-03-29
 - Change: Updated the site support email from `hello@woolen.co` to `hello@wearwoolen.com` across the contact, shipping, and returns pages.
 - Why: The live contact address needed to match the correct brand domain and avoid routing users to the wrong inbox.
