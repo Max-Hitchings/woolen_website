@@ -43,7 +43,7 @@ class Strips {
 
 /** Wide screens get their own film; everything portrait gets the iPhone one. */
 /** Named after their content, so a cached page never meets a film it cannot read. */
-const FILMS = { phone: "/hero/iphone-06ec35ca.film", wide: "/hero/desktop-62f6bade.film" };
+const FILMS = { phone: "/hero/iphone-928c98dc.film", wide: "/hero/desktop-c27ffe1e.film" };
 const WIDE = "(min-aspect-ratio: 1/1)";
 
 const ramp = (x: number, a: number, b: number) => {
@@ -55,6 +55,7 @@ export default function Hero() {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const copy = useRef<HTMLDivElement>(null);
   const intro = useRef<HTMLDivElement>(null);
   const captions = useRef<(HTMLParagraphElement | null)[]>([]);
   const [still, setStill] = useState(false);
@@ -63,6 +64,7 @@ export default function Hero() {
     const root = document.documentElement;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const wide = matchMedia(WIDE);
+    const roomy = matchMedia(`${WIDE} and (min-height: 600px)`);
     const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
     const strips = new Strips();
     let film: HeroFilm | undefined;
@@ -76,6 +78,8 @@ export default function Hero() {
       if (key === shown) return;
       shown = key;
       const out = ramp(u, 0.03, 0.115);
+      // On wide screens the copy rises a little with the push-in, clear of the brim's seam.
+      copy.current!.style.transform = roomy.matches ? `translate3d(0, ${-ramp(u, 0.74, 0.92) * 12}svh, 0)` : "";
       const el = intro.current!;
       el.style.opacity = String(1 - out);
       el.style.transform = `translate3d(0, ${-out * 18}px, 0)`;
@@ -218,7 +222,7 @@ export default function Hero() {
 
         {/* Copy is laid out in the small viewport, so Safari's toolbar never moves it. */}
         <div className="absolute inset-x-0 top-0 z-10 h-svh px-6 pb-7 wide:px-[min(7vw,max(1.5rem,12vw-4.5rem))] wide:pb-[max(0.5rem,14vh-3rem)]">
-          <div className="relative flex h-full flex-col justify-end wide:max-w-[38vw] wide:justify-center">
+          <div ref={copy} className="relative flex h-full flex-col justify-end wide:max-w-[38vw] wide:justify-center">
             <div className="grid items-end wide:items-center">
               <div ref={intro} className="[grid-area:1/1]">
                 <h1 className="font-serif text-[clamp(42px,6.6vw,68px)] font-light leading-[1.04] tracking-[-0.015em] text-off-white wide:text-[clamp(36px,min(5.6vw,12.5vh),150px)]">

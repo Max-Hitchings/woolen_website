@@ -2,15 +2,16 @@
 schedule(fmt) → u for every rendered frame, spaced so nothing moves further than a set distance between neighbours.
 flow(fmt, u0, u1) → two coarse fields (GH, GW, 2), hat and set: movement in frame-width units from u0 to u1, at the midpoint."""
 import numpy as np, choreo as C, hatgeo as H
-SIZE = dict(m=(1206, 2622), d=(2560, 1440)); GRID = dict(m=(36, 78), d=(80, 45)); ROOM = dict(m=(24, 52), d=(52, 30)); EDGE = 20
+SIZE = dict(m=(1206, 2622), d=(2560, 1440)); GRID = dict(m=(36, 78), d=(80, 45)); ROOM = dict(m=(24, 52), d=(52, 30)); EDGE = 20; SEAM = 250
 YAW = .0105
-_g = None
+_g = _seam = None
 def hat():
     global _g
     if _g is None:
         g = H.build_grid(240); X = g['P'] + g['D'][None, :, None] * g['N']; n = np.cross(np.gradient(X, axis=1), np.roll(X, -1, 0) - np.roll(X, 1, 0)); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
         if (n[:, 200] * g['N'][:, 200]).sum() < 0: n = -n
-        j = np.r_[0:330:5, 330:X.shape[1]:4]; p = X[:, j].reshape(-1, 3).copy(); p[:, 2] -= 20; _g = p * .01, n[:, j].reshape(-1, 3)
+        j = np.r_[0:330:5, 330:X.shape[1]:4]; p = X[:, j].reshape(-1, 3).copy(); p[:, 2] -= 20; _g = p * .01, n[:, j].reshape(-1, 3); _g[0].flags.writeable = False
+        global _seam; _seam = (np.broadcast_to(g['part'][j] == 0, X[:, j].shape[:2]) & (np.abs(g['A'][:, j] - H.STITCH_A) < 1.2)).ravel()      # felt either side of the outer stitch line
     return _g
 def project(s, X, W, Hh):
     q = np.concatenate([X, np.ones((len(X), 1))], 1) @ C.camera_matrix(s, W, Hh).T; return q[:, :2] / q[:, 2:], q[:, 2]
@@ -26,7 +27,7 @@ def flow(fmt, u0, u1, grid=None):
     V = sm['loc'] - X; solid = ~_grow(~_grow(cov, 1), 1); rim = _grow(~solid, 2)[np.clip(iy, 0, gy - 1), np.clip(ix, 0, gx - 1)] & (np.abs((N * V).sum(1)) / np.linalg.norm(V, axis=1) < .3); cell = np.bincount(iy[ok] * gx + ix[ok], minlength=gx * gy)[iy[ok] * gx + ix[ok]]
     e = project(sm, X + .02 * N, W, Hh)[0] - q; e = e / np.maximum(np.hypot(*e.T), 1e-6)[:, None]      # which way is across the outline
     base = _fill(acc).reshape(gh, k, gw, k, 2).mean((1, 3)) / W; pt = q[ok] / [W, Hh]; bx, wx = _basis(pt[:, 0], gw); by, wy = _basis(pt[:, 1], gh)      # start from the plain average, correct it where the hat is
-    out = base + _fit(pt, f[ok] / W - np.einsum('nj,njic,ni->nc', wy, base[by[:, :, None], bx[:, None]], wx), 1. / cell, np.where(rim[ok], EDGE, 0.)[:, None] ** .5 * e[ok], gw, gh); gw, gh = ROOM[fmt] if grid is None else grid; gx, gy = gw * k, gh * k
+    out = base + _fit(pt, f[ok] / W - np.einsum('nj,njic,ni->nc', wy, base[by[:, :, None], bx[:, None]], wx), np.where(_seam[ok], SEAM, 1.) / cell, np.where(rim[ok], EDGE, 0.)[:, None] ** .5 * e[ok], gw, gh); gw, gh = ROOM[fmt] if grid is None else grid; gx, gy = gw * k, gh * k
     if u0 >= C.U_ROOM: return out, None
     # the set moves with the camera, not the hat, so it gets a field of its own
     yy, xx = np.meshgrid((np.arange(gy) + .5) / gy * Hh, (np.arange(gx) + .5) / gx * W, indexing='ij'); P = C.camera_matrix(sm, W, Hh); A = np.linalg.inv(P[:, :3]); d = np.stack([xx, yy, np.ones_like(xx)], -1) @ A.T; o = sm['loc']
@@ -46,7 +47,7 @@ def _smooth(gw, gh):
         d = lambda n: -2 * np.eye(n) + np.eye(n, k=1) + np.eye(n, k=-1) + np.diag(np.r_[1, np.zeros(n - 2), 1]); L = np.kron(np.eye(gh), d(gw)) + np.kron(d(gh), np.eye(gw)); g = lambda n: (np.eye(n) - np.eye(n, k=1))[:-1]; G = np.concatenate([np.kron(np.eye(gh), g(gw)), np.kron(g(gh), np.eye(gw))]); _reg[gw, gh] = L.T @ L + .15 * G.T @ G      # the second part stops it running away beyond the hat
     return _reg[gw, gh]
 def _fit(p, f, w, e, gw, gh, smooth=.3, hold=.05):
-    """least squares; w weighs every point, e adds weight to the movement across the outline only."""
+    """least squares; w weighs every point (the stitch line most: the eye follows it), e adds weight to the movement across the outline only."""
     ix, wx = _basis(p[:, 0], gw); iy, wy = _basis(p[:, 1], gh); n = gw * gh; K = (iy[:, :, None] * gw + ix[:, None]).reshape(-1, 16); B = (wy[:, :, None] * wx[:, None]).reshape(-1, 16)
     P = lambda v, m=slice(None): np.bincount((K[m][:, :, None] * n + K[m][:, None]).ravel(), (B[m][:, :, None] * B[m][:, None] * v[m][:, None, None]).ravel(), n * n).reshape(n, n); R = lambda v: np.bincount(K.ravel(), (B * v[:, None]).ravel(), n)
     m = np.abs(e).sum(1) > 0; S = smooth * _smooth(gw, gh) + hold * np.eye(n); D = P(w) + S; g = (e * f).sum(1); x = P(w * e[:, 0] * e[:, 1], m); M = np.block([[D + P(w * e[:, 0] ** 2, m), x], [x, D + P(w * e[:, 1] ** 2, m)]])
