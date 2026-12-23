@@ -80,28 +80,41 @@ body {
   }
 }
 
-/* Safari fills the areas behind the Dynamic Island and its toolbar with the pinned
-   stage's background, so the picture melts into that colour at both ends. The
-   film sets --edge frame by frame. */
-.hero-track > div {
-  --edge: #24150b;
-  background-color: var(--edge);
+/* The picture melts into one colour at each end, set frame by frame by the film.
+   Before the first scroll Safari paints the areas behind the Dynamic Island and
+   its toolbar with the body colour, so the dark room starts from that one. */
+.hero-track {
+  --edge-top: #2b190e;
+  --edge-end: #2b190e;
+  background-color: var(--edge-end);
 }
 
 body:has(.hero-track > [data-tone="dark"]) {
-  background-color: #24150b;
+  background-color: #2b190e;
+}
+
+.hero-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .hero-track > div::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(var(--edge), transparent) top / 100% 88px no-repeat,
-      linear-gradient(transparent, var(--edge)) bottom / 100% 64px no-repeat;
+  .hero-fade {
+    background-image:
+      linear-gradient(var(--edge-top) 6px, transparent 88px),
+      linear-gradient(to top, var(--edge-end) 6px, transparent 56px);
   }
+}
+
+/* Once scrolling, Safari takes those areas from the fixed element at each edge. */
+.hero-strip {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 6px;
+  pointer-events: none;
 }
 
 /* The site header stays clear while it is over the film. */

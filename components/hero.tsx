@@ -13,6 +13,34 @@ const CAPTIONS = [
   { from: 0.9, to: 2, text: "Embroidered in thread matched to the wool." },
 ];
 
+/**
+ * Safari on iPhone colours the areas behind the Dynamic Island and the toolbar
+ * from the fixed element at each edge of the screen, but reads each element only
+ * once. A new strip per colour step keeps those areas in step with the film.
+ */
+class Strips {
+  private now: Partial<Record<"top" | "bottom", { el: HTMLElement; c: number[] }>> = {};
+  set(side: "top" | "bottom", c?: number[]) {
+    const was = this.now[side];
+    if (c && was && was.c.every((v, i) => Math.abs(v - c[i]) < 2)) return;
+    if (!c && !was) return;
+    delete this.now[side];
+    if (c) {
+      const el = document.createElement("div");
+      el.className = "hero-strip";
+      el.style[side] = "0";
+      el.style.backgroundColor = `rgb(${c.join(" ")})`;
+      document.body.append(el);
+      this.now[side] = { el, c };
+    }
+    was?.el.remove();
+  }
+  clear() {
+    this.set("top");
+    this.set("bottom");
+  }
+}
+
 /** Wide screens get their own film; everything portrait gets the iPhone one. */
 const WIDE = "(min-aspect-ratio: 1/1)";
 
@@ -33,6 +61,8 @@ export default function Hero() {
     const root = document.documentElement;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const wide = matchMedia(WIDE);
+    const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
+    const strips = new Strips();
     let film: HeroFilm | undefined;
     let raf = 0;
     let last = 0;
@@ -57,8 +87,10 @@ export default function Hero() {
         p.style.visibility = inn * (1 - off) === 0 ? "hidden" : "visible";
       });
       if (film) {
-        stage.current!.dataset.tone = u < 0.235 ? "dark" : "light";
-        stage.current!.style.setProperty("--edge", film.edge());
+        const { top, end, light } = film.edges();
+        stage.current!.dataset.tone = light ? "light" : "dark";
+        section.current!.style.setProperty("--edge-top", `rgb(${top.join(" ")})`);
+        section.current!.style.setProperty("--edge-end", `rgb(${end.join(" ")})`);
       }
     };
 
@@ -66,6 +98,11 @@ export default function Hero() {
       const box = section.current!.getBoundingClientRect();
       const over = box.bottom > 72;
       if (!film) stage.current!.dataset.tone = over ? "dark" : "light";
+      if (film?.live && phone.matches) {
+        const { top, end } = film.edges();
+        strips.set("top", over ? top : undefined);
+        strips.set("bottom", box.bottom > window.innerHeight ? end : undefined);
+      } else strips.clear();
       const tone = over ? stage.current!.dataset.tone : undefined;
       if (root.dataset.hero === tone) return;
       if (tone) root.dataset.hero = tone;
@@ -101,7 +138,8 @@ export default function Hero() {
       stop();
       film?.destroy();
       film = undefined;
-      stage.current!.style.removeProperty("--edge");
+      section.current!.style.removeProperty("--edge-top");
+      section.current!.style.removeProperty("--edge-end");
       setStill(true);
       paint(0, false);
       nav();
@@ -148,6 +186,7 @@ export default function Hero() {
       wide.removeEventListener("change", start);
       window.removeEventListener("scroll", nav);
       film?.destroy();
+      strips.clear();
       delete root.dataset.hero;
     };
   }, []);
@@ -155,7 +194,7 @@ export default function Hero() {
   return (
     <section
       ref={section}
-      className="hero-track relative w-full bg-cream"
+      className="hero-track relative w-full"
       data-still={still || undefined}
     >
       <div
@@ -177,6 +216,7 @@ export default function Hero() {
           />
         </picture>
         <canvas ref={canvas} aria-hidden="true" className="hero-picture opacity-0" />
+        <div className="hero-fade" />
 
         {/* Copy is laid out in the small viewport, so Safari's toolbar never moves it. */}
         <div className="absolute inset-x-0 top-0 z-10 h-svh px-6 pb-7 lg:px-[7vw] lg:pb-[9vh]">
@@ -206,7 +246,7 @@ export default function Hero() {
             </div>
             <a
               href="#waitlist"
-              className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-off-white px-8 text-[13px] font-medium uppercase tracking-[0.12em] text-charcoal transition-colors duration-700 hover:bg-cream group-data-[tone=light]:bg-charcoal group-data-[tone=light]:text-off-white sm:w-auto sm:self-start lg:mt-9"
+              className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-off-white px-8 text-[13px] font-medium uppercase tracking-[0.12em] text-charcoal transition-colors duration-300 hover:bg-cream group-data-[tone=light]:bg-charcoal group-data-[tone=light]:text-off-white sm:w-auto sm:self-start lg:mt-9"
             >
               Join the waitlist
               <span aria-hidden="true">&rarr;</span>

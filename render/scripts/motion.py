@@ -1,8 +1,8 @@
 """Frame schedule and motion field.
 schedule(fmt) → u for every rendered frame, spaced so nothing moves further than a set distance between neighbours.
-flow(fmt, u0, u1) → coarse field (GH, GW, 2): movement in frame-width units from u0 to u1, defined at the midpoint."""
+flow(fmt, u0, u1) → two coarse fields (GH, GW, 2), hat and set: movement in frame-width units from u0 to u1, at the midpoint."""
 import numpy as np, choreo as C, hatgeo as H
-SIZE = dict(m=(1206, 2622), d=(2560, 1440)); GRID = dict(m=(18, 40), d=(40, 24))
+SIZE = dict(m=(1206, 2622), d=(2560, 1440)); GRID = dict(m=(24, 52), d=(52, 30))
 YAW = .0105
 _g = None
 def hat():
@@ -21,16 +21,13 @@ def flow(fmt, u0, u1, grid=None):
     k = 4; gx, gy = gw * k, gh * k; ix = np.floor(q[:, 0] / W * gx).astype(int); iy = np.floor(q[:, 1] / Hh * gy).astype(int); ok = vis & (ix >= 0) & (ix < gx) & (iy >= 0) & (iy < gy)
     zb = np.full((gy, gx), 1e9); np.minimum.at(zb, (iy[ok], ix[ok]), z[ok]); ok &= np.where(ok, z <= zb[np.clip(iy, 0, gy - 1), np.clip(ix, 0, gx - 1)] + .12, False)
     acc = np.zeros((gy, gx, 3)); np.add.at(acc, (iy[ok], ix[ok]), np.concatenate([f[ok], np.ones((ok.sum(), 1))], 1)); cov = acc[..., 2] > 0
-    if u0 < C.U_ROOM:                          # the set moves with the camera, not the hat
-        yy, xx = np.meshgrid((np.arange(gy) + .5) / gy * Hh, (np.arange(gx) + .5) / gx * W, indexing='ij'); P = C.camera_matrix(sm, W, Hh); A = np.linalg.inv(P[:, :3]); d = np.stack([xx, yy, np.ones_like(xx)], -1) @ A.T; o = sm['loc']
-        with np.errstate(all='ignore'): t0 = -o[2] / d[..., 2]; t1 = (4.44 - o[1]) / d[..., 1]; t2 = (-1.78 - o[1]) / d[..., 1]
-        pb = o + d * t0[..., None]; bench = (t0 > 0) & (pb[..., 1] > -1.78) & (pb[..., 1] < 4.44); front = (t0 > 0) & (pb[..., 1] <= -1.78); T = np.where(bench, t0, np.where(front, t2, t1)); Y = (o + d * T[..., None]).reshape(-1, 3)
-        fb = (project(s1, Y, W, Hh)[0] - project(s0, Y, W, Hh)[0]).reshape(gy, gx, 2); r = _near(cov, 5); w = np.where(cov, 0, np.clip(r - .15, 0, 1) * (1 if True else 0)) * 6; acc += np.concatenate([fb, np.ones((gy, gx, 1))], -1) * w[..., None]
-    out = _fill(acc); out = out.reshape(gh, k, gw, k, 2).mean((1, 3)); return out / W, cov
-def _near(m, r):
-    d = np.where(m, 0., 1.); 
-    for _ in range(r): e = np.pad(d, 1, mode='edge'); d = (e[1:-1, 1:-1] + e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) / 5; d = np.where(m, 0, d)
-    return d
+    out = _fill(acc).reshape(gh, k, gw, k, 2).mean((1, 3)) / W
+    if u0 >= C.U_ROOM: return out, None
+    # the set moves with the camera, not the hat, so it gets a field of its own
+    yy, xx = np.meshgrid((np.arange(gy) + .5) / gy * Hh, (np.arange(gx) + .5) / gx * W, indexing='ij'); P = C.camera_matrix(sm, W, Hh); A = np.linalg.inv(P[:, :3]); d = np.stack([xx, yy, np.ones_like(xx)], -1) @ A.T; o = sm['loc']
+    with np.errstate(all='ignore'): t0 = -o[2] / d[..., 2]; t1 = (4.44 - o[1]) / d[..., 1]; t2 = (-1.78 - o[1]) / d[..., 1]
+    pb = o + d * t0[..., None]; bench = (t0 > 0) & (pb[..., 1] > -1.78) & (pb[..., 1] < 4.44); front = (t0 > 0) & (pb[..., 1] <= -1.78); T = np.where(bench, t0, np.where(front, t2, t1)); Y = (o + d * T[..., None]).reshape(-1, 3)
+    return out, (project(s1, Y, W, Hh)[0] - project(s0, Y, W, Hh)[0]).reshape(gh, k, gw, k, 2).mean((1, 3)) / W
 def _fill(a):
     """push-pull: average known motion outward into empty cells."""
     h, w = a.shape[:2]

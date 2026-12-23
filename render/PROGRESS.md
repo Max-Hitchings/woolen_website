@@ -11,6 +11,7 @@
 
 - Speed lessons: Cycles light linking is ~10x slower on this GPU (use separate light passes); keep the hat static and move the world, so the fibre index is not rebuilt.
 - Passes per frame: T = studio light on hat, H = sauna light on hat, B = set with hat shadow. `comp.py` mixes them, adds vapour and cream.
+- Safari on iOS 26 fills the bands behind the Dynamic Island and toolbar with the pinned stage's background colour, so the film carries an edge colour per frame and the page fades into it.
 - One persistent CTA: cream on the dark set, charcoal once the scene is light. Captions follow shot time, not scroll.
 
 ## How to run (from render/scripts)
@@ -19,6 +20,8 @@
 - Render (resumable): `blender -b ../work/hat.blend -P batch.py -- m ../work/us_m.npy ../work/fm 64 100 48`
 - Composite: `python3 comp.py m ../work/fm ../work/cm`
 - Pack: `DYLD_LIBRARY_PATH=/Applications/OBS.app/Contents/Frameworks python3 pack.py m ../work/cm ../../public/hero/iphone.film 22`
+- Test the page: `node page.mjs shots|smooth|record|scroll|load <WxH@dpr> …` (own headless Chrome, temp profile)
+- Review video: `node page.mjs record 402x874@3 ../work/rec 150 .5 && ../work/movie ../work/rec 150 24 out.mp4`
 - CC0 textures (Poly Haven: cherry_veneer, red_oak_veneer 4k) go in work/tex
 
 ## Status

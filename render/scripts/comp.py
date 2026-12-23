@@ -3,6 +3,9 @@ python3 comp.py <m|d> <pass dir> <frames dir> [workers]"""
 import numpy as np, os, sys, hatgeo, choreo as C
 from PIL import Image
 CREAM = np.array([0.9131, 0.8714, 0.8308])          # #F5F0EB in linear light
+WOOL = np.array([.925, .85, .795], 'f4')                # exposure and balance of the sauna light on the wool
+def wood(b): l = b @ np.array([.2126, .7152, .0722], 'f4'); return (l[..., None] + (b - l[..., None]) * .93) * np.array([.95, .945, .925], 'f4')
+MASK = dict(m=(150, 326), d=(320, 180))
 SMOKE = np.array([.62, .47, .33])
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def grade(x, sh=.92):
@@ -17,6 +20,7 @@ def grid(s, H, W, n=240):
     A = max(1, W / H); y, x = np.meshgrid(np.linspace(0, H / W * A, int(n * H / W * A ** .5)), np.linspace(0, A, int(n * A ** .5)), indexing='ij'); c = C.camera_matrix(s, W, H) @ np.append(s['pos'], 1); c = c[:2] / c[2] / W * A; return x, y, c      # short side = 1
 def vapour(x, y, t):
     """Rising, folded wisps, 0..1."""
+    if x.max() > 1: x, y = x * .8, y * 1.25          # wide frame: rounder folds, or the wisps read as a curtain
     wx = fbm(x * 1.5, y * .9 + t, t * .5, 3, 3); wy = fbm(x * 1.4 + 9, y * .8 + t, t * .5, 5, 3); return smooth(fbm(x * 1.7 + 1.1 * wx, y * .75 + t * 1.4 + .8 * wy, t * .6, 9, 5), -.18, .62)
 def backdrop(s, H, W):
     """Page cream with a faint pool of light and the last of the vapour, so the hat hangs in air rather than on a flat colour."""
@@ -30,13 +34,16 @@ def compose(s, h, b=None):
     H, W = h.shape[:2]; a = np.clip(h[..., 3:4], 0, 1); bg = backdrop(s, H, W)
     if b is not None:
         b = up(b, H, W); x, y, c = grid(s, H, W); A = max(1, W / H); v = vapour(x, y, s['u'] * 3.2); side = np.exp(-((x / A - .16) / .36) ** 2) * smooth(-y, -(c[1] + .35), -(c[1] - .55)) * .9 + .12
-        k = up((.17 * v * side)[..., None], H, W); b = b + (SMOKE - b) * k; q = clearing(s, H, W); bg = np.exp(np.log(b + .012) * (1 - q) + np.log(bg + .012) * q) - .012
+        k = up(((.17 + .10 * (1 - smooth(s['u'], 0, .12))) * v * side * (1 - smooth(y, c[1] + .1, c[1] + .5)))[..., None], H, W); b = b + (SMOKE - b) * k; q = clearing(s, H, W); bg = np.exp(np.log(b + .012) * (1 - q) + np.log(bg + .012) * q) - .012
     return grade(h[..., :3] + (1 - a) * bg)
 def unpack(f):
     d = np.load(f); y, x, H, W = d['at']; o = np.zeros((H, W, 4), 'f4'); c = d['h']; o[y:y + c.shape[0], x:x + c.shape[1]] = c; return o
 def frame(a):
     fmt, src, dst, i, u = a; s = C.state(fmt, u); k = s['studio']; p = lambda m: '%s/%s%03d.npz' % (src, m, i); got = {m: unpack(p(m)) for m in 'TH' if os.path.exists(p(m))}
-    h = got['H'] * (1 - k) + got['T'] * k if len(got) == 2 else (got.get('H') if 'H' in got else got['T']); b = np.load(p('B'))['b'].astype('f4') if os.path.exists(p('B')) else None
+    if 'H' in got: got['H'][..., :3] *= WOOL
+    h = got['H'] * (1 - k) + got['T'] * k if len(got) == 2 else (got.get('H') if 'H' in got else got['T']); b = wood(np.load(p('B'))['b'].astype('f4')) if os.path.exists(p('B')) else None
+    if b is not None:       # hat outline, so the page can move hat and room separately between frames
+        Image.fromarray((np.clip(h[..., 3], 0, 1) * 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/a%03d.png' % (dst, i))
     im = compose(s, h, b); rng = np.random.default_rng(i); Image.fromarray(np.clip(im * 255 + rng.random(im.shape), 0, 255).astype(np.uint8)).save('%s/%03d.png' % (dst, i), compress_level=1); return i
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor

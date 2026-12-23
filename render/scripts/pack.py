@@ -1,29 +1,38 @@
 """Pack graded frames into the .film the hero plays.
 DYLD_LIBRARY_PATH=/Applications/OBS.app/Contents/Frameworks python3 pack.py <m|d> <frames dir> <out.film> [crf] [scale]
 Frames dir holds NNN.png plus us.npy (shot time of each frame)."""
-import sys, os, json, base64, numpy as np, time
+import sys, os, json, base64, zlib, numpy as np, time
 from PIL import Image
 import motion, x264enc
 from concurrent.futures import ProcessPoolExecutor
 GOP = 8
-def one(a): fmt, u0, u1 = a; return motion.flow(fmt, u0, u1)[0]
+fmt = sys.argv[1] if len(sys.argv) > 1 else 'm'
+def one(a): fmt, u0, u1 = a; return motion.flow(fmt, u0, u1)
+def q8(f):
+    """(n, gh, gw, 2) fields → int8, plus the scale of each field"""
+    s = np.maximum(np.abs(f).reshape(len(f), -1).max(1), 1e-6); return np.round(f / s[:, None, None, None] * 127).astype(np.int8), [round(float(x), 7) for x in s]
 def edge(f):
-    """mean colour where a phone crops the top and bottom of the picture (rows 11% and 97%)."""
-    a = np.asarray(Image.open(f).convert('RGB').resize((32, 200), Image.BOX), 'f4'); return ((a[21:24].mean((0, 1)) + a[193:196].mean((0, 1))) / 2).round().astype(int).tolist()
+    """mean colour where a phone crops the top and bottom of the picture (rows 11% and 97%); on desktop, behind the copy on the left."""
+    a = np.asarray(Image.open(f).convert('RGB').resize((32, 200), Image.BOX), 'f4')
+    if fmt == 'd': return np.r_[a[4:60, :10].mean((0, 1)), a[90:150, :10].mean((0, 1))].round().astype(int).tolist()
+    return np.r_[a[21:24].mean((0, 1)), a[193:196].mean((0, 1))].round().astype(int).tolist()
 def yuv(a):
     f, size = a; im = Image.open(f).convert('RGB'); 
     if size and im.size != size: im = im.resize(size, Image.LANCZOS)
     return x264enc.to_yuv(np.asarray(im, 'f4') / 255)
 if __name__ == '__main__':
-    fmt, d, out = sys.argv[1:4]; crf = float(sys.argv[4]) if len(sys.argv) > 4 else 22; t = time.time(); us = np.load(d + '/us.npy'); n = len(us); fs = [d + '/%03d.png' % i for i in range(n)]
+    d, out = sys.argv[2:4]; crf = float(sys.argv[4]) if len(sys.argv) > 4 else 22; t = time.time(); us = np.load(d + '/us.npy'); n = len(us); fs = [d + '/%03d.png' % i for i in range(n)]
     size = Image.open(fs[0]).size; size = (size[0] // 2 * 2, size[1] // 2 * 2); gw, gh = motion.GRID[fmt]
     with ProcessPoolExecutor(5) as ex:
-        fl = list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(n - 1)], chunksize=4)) + [np.zeros((gh, gw, 2))]
+        fl = list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(n - 1)], chunksize=4)) + [(np.zeros((gh, gw, 2)), None)]
         e = sum(ex.map(edge, fs, chunksize=4), [])
         o, desc, codec = x264enc.encode(ex.map(yuv, [(f, size) for f in fs]), *size, crf, GOP, extra='aq-mode=3:aq-strength=0.8:psy-rd=1.0,0.15:deblock=-1,-1')
-    sc = [max(float(np.abs(f).max()), 1e-6) for f in fl]; H = dict(w=size[0], h=size[1], codec=codec, desc=base64.b64encode(desc).decode(), gop=GOP, gw=gw, gh=gh, u=[round(float(x), 6) for x in us], s=[len(x[0]) for x in o], fs=[round(s, 7) for s in sc], e=e)
+    # Side data: hat motion for every frame; set motion and hat outlines while the room is there. Delta-coded along rows and deflated.
+    nr = 0
+    while nr < n and os.path.exists(d + '/a%03d.png' % nr): nr += 1
+    hat, fs_ = q8(np.stack([f[0] for f in fl])); room, rs = q8(np.stack([f[1] if f[1] is not None else np.zeros((gh, gw, 2)) for f in fl[:nr]])); mk = np.stack([np.asarray(Image.open(d + '/a%03d.png' % i)) for i in range(nr)])
+    dl = lambda a, ax: np.diff(a.astype(np.int16), axis=ax, prepend=0).astype(np.uint8).tobytes(); z = zlib.compressobj(9, zlib.DEFLATED, -15); side = z.compress(dl(hat, 2) + dl(room, 2) + dl(mk, 2)) + z.flush()
+    H = dict(w=size[0], h=size[1], codec=codec, desc=base64.b64encode(desc).decode(), gop=GOP, gw=gw, gh=gh, mw=mk.shape[2], mh=mk.shape[1], room=nr, side=len(side), u=[round(float(x), 6) for x in us], s=[len(x[0]) for x in o], fs=fs_, rs=rs, e=e)
     j = json.dumps(H, separators=(',', ':')).encode()
-    with open(out, 'wb') as fo:
-        fo.write(b'WFLM' + len(j).to_bytes(4, 'little') + j)
-        for f, s, x in zip(fl, sc, o): fo.write(np.round(f / s * 127).astype(np.int8).tobytes()); fo.write(x[0])
-    print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), '%.0fs' % (time.time() - t))
+    with open(out, 'wb') as fo: fo.write(b'WFLM' + len(j).to_bytes(4, 'little') + j + side + b''.join(x[0] for x in o))
+    print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), 'side data %.0f kB, first 8 frames %.0f kB' % (len(side) / 1e3, sum(len(x[0]) for x in o[:8]) / 1e3), '%.0fs' % (time.time() - t))

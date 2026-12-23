@@ -16,7 +16,10 @@ def setup(fmt, spp=64, pct=100, dn=True, fibres=True):
     if rig.name not in bpy.context.scene.collection.objects: bpy.context.scene.collection.objects.link(rig)
     h = bpy.data.objects['hat_felt']; h.rotation_mode = 'QUATERNION'; h.rotation_quaternion = (1, 0, 0, 0); h.location = (0, 0, 0)
     for o in [REF['cam'], *REF['room'].objects, *REF['sauna'].objects, *tl.objects]: o.parent = rig
-    REF['rig'] = rig; REF['mode'] = None
+    # A second user of every hat mesh, far out of sight, makes Cycles index each one once and only move it afterwards.
+    far = R.coll('far')
+    for o in list(hc.objects): t = bpy.data.objects.new('far_' + o.name, o.data); far.objects.link(t); t.location = (0, 0, -4000); t.visible_camera = t.visible_shadow = False; t['twin'] = o.name
+    REF['far'] = far; REF['rig'] = rig; REF['mode'] = None
 def apply(u):
     s = C.state(REF['fmt'], u); R.pose(REF['cam'], s['loc'], s['at'], s['w'], shift=s['shift'], D=s['ap'], focus=s['focus'])
     M = Matrix(s['R'].tolist()).to_4x4(); M.translation = Vector(s['pos']); REF['rig'].matrix_world = M.inverted()
@@ -35,6 +38,7 @@ def mode(m):
         for o in REF[c].objects: o.hide_render = not room
     for o in REF['room'].objects: o.visible_camera = m == 'B'
     for o in hat.objects: o.visible_camera = m != 'B'; o.hide_render = m == 'B' and o.name != 'hat_felt' or (o.name.startswith('fib_') and not REF['fibres'])
+    for t in REF['far'].objects: t.hide_render = hat.objects[t['twin']].hide_render
     bpy.data.worlds['world'].node_tree.nodes['Background'].inputs[1].default_value = .012 if room else 0
     bpy.context.scene.render.film_transparent = m != 'B'
 def bounds(s, W, H, pad=.035):

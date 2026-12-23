@@ -1,20 +1,26 @@
 // Drives the real page in a throwaway headless Chrome over the DevTools protocol. No dependencies.
-//   node page.js shots  <WxH@dpr> <out dir> <u,u,...>            screenshots at shot times (needs a loaded film)
-//   node page.js smooth <WxH@dpr> <out.json> <steps> [tabs]      tiny even steps, change between neighbours
-//   node page.js scroll <WxH@dpr> <out dir> [cpu]                real scrolling: slow, flick, reverse, stop; frame times
-//   node page.js load   <WxH@dpr> <out dir> [early]              throttled 4G filmstrip (early: scroll before it has loaded)
+//   node page.mjs shots  <WxH@dpr> <out dir> <u,u,...>            screenshots at shot times (needs a loaded film)
+//   node page.mjs smooth <WxH@dpr> <out.json> <steps> [tabs]      tiny even steps, change between neighbours
+//   node page.mjs scroll <WxH@dpr> <out dir> [cpu]                real scrolling: slow, flick, reverse, stop; frame times
+//   node page.mjs record <WxH@dpr> <out dir> <frames> [scale]     even steps as 0000.png… for movie.swift
+//   node page.mjs eval   <WxH@dpr> <u> <js>
+//   node page.mjs load   <WxH@dpr> <out dir> [early]              throttled 4G filmstrip (early: scroll before it has loaded)
 // Env: URL (default http://localhost:3000/), REDUCED=1
-const { spawn } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path");
-const zlib = require("zlib"), URL_ = process.env.URL || "http://localhost:3000/", CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import zlib from "node:zlib";
+const URL_ = process.env.URL || "http://localhost:3000/", CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "woolen-chrome-"));
-  const p = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--hide-scrollbars", "--use-angle=metal", "--enable-gpu", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const p = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--hide-scrollbars", "--force-color-profile=srgb", "--use-angle=metal", "--enable-gpu", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const ws = await new Promise((ok, no) => { let s = ""; p.stderr.on("data", (d) => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); p.on("exit", () => no(new Error("chrome quit: " + s))); });
   const sock = new WebSocket(ws); await new Promise((r) => (sock.onopen = r)); let id = 0; const wait = new Map(), subs = [];
-  sock.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w[1](new Error(m.error.message)) : w[0](m.result); } else subs.forEach((f) => f(m)); };
+  sock.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); if (m.error) w[1](new Error(m.error.message)); else w[0](m.result); } else subs.forEach((f) => f(m)); };
   const send = (method, params = {}, sessionId) => new Promise((a, b) => { wait.set(++id, [a, b]); sock.send(JSON.stringify({ id, method, params, sessionId })); });
-  const close = async () => { await send("Browser.close").catch(() => {}); await sleep(400); fs.rmSync(dir, { recursive: true, force: true }); };
+  const close = async () => { await send("Browser.close").catch(() => {}); await sleep(400); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 }); };
   const page = async (size) => {
     const [, w, h, dpr] = size.match(/(\d+)x(\d+)@([\d.]+)/).map(Number), phone = Math.min(w, h) < 768;
     const { targetId } = await send("Target.createTarget", { url: "about:blank", width: w, height: h, newWindow: true }), { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
@@ -46,11 +52,18 @@ function png(b) {
   return { w, h, ch, a };
 }
 const modes = {
+  async eval(B, size, u, js) { const p = await B.page(size); await p.open(); await p.filmDone(); await p.go(+u); await sleep(1200); console.log(JSON.stringify(await p.ev(js), null, 1)); if (p.logs.length) console.log(p.logs); },
   async shots(B, size, out, us) { fs.mkdirSync(out, { recursive: true }); const p = await B.page(size); await p.open(); await p.filmDone(); for (const u of us.split(",")) { await p.go(+u); await sleep(1100); fs.writeFileSync(`${out}/${size.split("@")[0]}_${(+u).toFixed(3)}.png`, await p.shot()); } console.log("console:", p.logs.length ? p.logs : "clean"); },
   async smooth(B, size, out, steps, tabs = 4) {
     const N = +steps, T = +tabs, res = await Promise.all([...Array(T).keys()].map(async (k) => { const p = await B.page(size), a = Math.floor((N * k) / T), b = Math.floor((N * (k + 1)) / T), o = []; await p.open(); await p.filmDone(); await p.go(a / N); await sleep(1500); let last; for (let i = a; i <= b; i++) { await p.go(i / N); await sleep(330); const g = png(await p.shot(120 / p.w / p.dpr)); let m = 0, d = 0; for (let j = 0; j < g.a.length; j++) { m += g.a[j]; if (last) d += Math.abs(g.a[j] - last.a[j]); } if (last) o.push([i / N, +(d / g.a.length).toFixed(3), +(m / g.a.length).toFixed(1)]); last = g; } return o; }));
     const all = res.flat(); fs.writeFileSync(out, JSON.stringify(all)); const sp = all.map((r, i) => { const n = all.slice(Math.max(0, i - 6), i + 7).map((x) => x[1]).sort((a, b) => a - b); return [r[0], r[1], n[n.length >> 1]]; }).filter((r) => r[1] > 1.8 * r[2] + 0.35);
     console.log("steps", all.length, "median", all.map((r) => r[1]).sort((a, b) => a - b)[all.length >> 1], "max", Math.max(...all.map((r) => r[1])), "spikes", JSON.stringify(sp));
+  },
+  async record(B, size, out, n, scale = 1) {
+    fs.mkdirSync(out, { recursive: true });
+    const N = +n, T = 3, logs = [];
+    await Promise.all([...Array(T).keys()].map(async (k) => { const p = await B.page(size), a = Math.floor((N * k) / T), b = Math.floor((N * (k + 1)) / T); await p.open(); await p.ev("document.querySelector('nextjs-portal')?.remove()"); await p.filmDone(); await p.go(a / (N - 1)); await sleep(1500); for (let i = a; i < b; i++) { await p.go(i / (N - 1)); await sleep(240); fs.writeFileSync(`${out}/${String(i).padStart(4, "0")}.png`, await p.shot(+scale)); } logs.push(...p.logs); }));
+    console.log("recorded", N, "console:", logs.length ? [...new Set(logs)] : "clean");
   },
   async scroll(B, size, out, cpu = 1) {
     fs.mkdirSync(out, { recursive: true }); const p = await B.page(size); await p.open(); await p.filmDone(); if (+cpu > 1) await p.s("Emulation.setCPUThrottlingRate", { rate: +cpu });

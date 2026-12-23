@@ -23,7 +23,7 @@ LOGO_N = np.array([0, .815, .579])
 
 F = dict(
     m=dict(yaw0=-24, w0=2.92, wt=3.02, w1=.485, d0=9.2, dt=10.5, d1=3.3, lift=3.1, lag=.040, tip=52, h0=2.18, sh0=(0, -.13), sht=(0, .06), sh1=(0, -.03), near=.11, ap0=.26, apt=.13, ap1=.085),
-    d=dict(yaw0=-30, w0=5.75, wt=4.75, w1=1.12, d0=9.7, dt=10.5, d1=3.9, lift=2.1, lag=.012, tip=47, h0=1.45, sh0=(-.15, .035), sht=(-.115, .0), sh1=(0, .02), near=.04, ap0=.26, apt=.13, ap1=.10),
+    d=dict(yaw0=-30, w0=5.75, wt=4.75, w1=1.12, d0=9.7, dt=10.5, d1=3.9, lift=2.1, lag=.012, tip=47, h0=1.45, sh0=(-.15, .035), sht=(-.115, .0), sh1=(-.135, .01), near=.04, ap0=.26, apt=.13, ap1=.10),
 )
 
 def state(fmt, u):
@@ -55,7 +55,7 @@ def state(fmt, u):
     ap = mlog(lerp(f['ap0'], f['apt'], ss(u, .16, .40)), f['ap1'], zoom)
     fwd = (at - loc) / np.linalg.norm(at - loc); near = (logo - loc) @ fwd; focus = lerp(near, np.linalg.norm(at - loc) - .55, ss(u, .10, .34) - ss(u, .60, .88))
     return dict(u=u, yaw=yaw, R=R, pos=pos, loc=loc, at=at, w=w, d=d, shift=sh, ap=ap, focus=focus,
-                studio=ss(u, .07, .32), room=1 - np.clip((u - .09) / (.335 - .09), 0, 1), blur=ss(u, .05, .30), lift=lift)
+                studio=ss(u, .10, .335), room=1 - np.clip((u - .09) / (.335 - .09), 0, 1), blur=ss(u, .05, .30), lift=lift)
 U_ROOM = .335      # after this the set is gone
 
 def camera_matrix(s, W, H):
