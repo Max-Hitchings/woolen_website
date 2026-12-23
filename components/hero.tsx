@@ -151,13 +151,10 @@ export default function Hero() {
       shown = -1;
       canvas.current!.style.opacity = "0";
       paint(0, false);
-      if (reduced.matches || !canPlayFilm()) return fallBack();
+      // Wide screens keep the opening still until their own film is rendered (see also globals.css).
+      if (reduced.matches || wide.matches || !canPlayFilm()) return fallBack();
       setStill(false);
-      film = new HeroFilm(
-        canvas.current!,
-        `/hero/${wide.matches ? "desktop" : "iphone"}.film`,
-        fallBack,
-      );
+      film = new HeroFilm(canvas.current!, "/hero/iphone.film", fallBack);
       void film.load();
       if (onScreen && !raf) raf = requestAnimationFrame(frame);
     };
