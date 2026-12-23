@@ -77,6 +77,12 @@ vec2 motion(sampler2D f_, vec2 p){
 }
 // Near 0 once a sample leaves the picture, so what slides in from an edge comes from the frame that has it.
 float within(vec2 p){ vec2 e = smoothstep(0., .015, p) * smoothstep(0., .015, 1. - p); return e.x * e.y + 1e-3; }
+// 1 where a frame shows the room with no trace of the hat's soft edge.
+float clear(sampler2D m, vec2 p){
+  vec2 e = 1. / vec2(textureSize(m, 0));
+  float a = max(texture(m, p).r, max(max(texture(m, p + e).r, texture(m, p - e).r), max(texture(m, p + vec2(e.x, -e.y)).r, texture(m, p + vec2(-e.x, e.y)).r)));
+  return 1. - smoothstep(0., .05, a);
+}
 float hash(uvec2 v){ v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; v.x += v.y * 1664525u; return float((v.x ^ (v.x >> 16u)) & 65535u) / 65535.; }
 void main(){
   vec3 c;
@@ -88,10 +94,9 @@ void main(){
     if (room) {
       vec2 r = motion(flowR, uv) * scaleR * k, qa = uv - r * t, qb = uv + r * (1. - t);
       float hat = smoothstep(.02, .35, mix(texture(maskA, pa).r, texture(maskB, pb).r, t));
-      float wa = (1. - t) * (1. - smoothstep(0., .12, texture(maskA, qa).r)) + 1e-4;
-      float wb = t * (1. - smoothstep(0., .12, texture(maskB, qb).r)) + 1e-4;
+      float wa = (1. - t) * clear(maskA, qa), wb = t * clear(maskB, qb);
       vec3 la = texture(backA, qa).rgb * 4., lb = texture(backB, qb).rgb * 4.;
-      vec3 bg = ((rgb(aY, aC, aV, qa) - la) * wa + (rgb(bY, bC, bV, qb) - lb) * wb) / (wa + wb) + mix(la, lb, t);
+      vec3 bg = ((rgb(aY, aC, aV, qa) - la) * wa + (rgb(bY, bC, bV, qb) - lb) * wb) / (wa + wb + 1e-4) + mix(la, lb, t);
       c = mix(bg, c, hat);
     }
   }

@@ -2,7 +2,7 @@
 DYLD_LIBRARY_PATH=/Applications/OBS.app/Contents/Frameworks python3 pack.py <m|d> <frames dir> <out.film> [crf] [scale]
 Frames dir holds NNN.png plus us.npy (shot time of each frame)."""
 import sys, os, json, base64, zlib, numpy as np, time
-from PIL import Image
+from PIL import Image, ImageFilter
 import motion, x264enc
 from concurrent.futures import ProcessPoolExecutor
 GOP = 8
@@ -21,19 +21,22 @@ def yuv(a):
     if size and im.size != size: im = im.resize(size, Image.LANCZOS)
     return x264enc.to_yuv(np.asarray(im, 'f4') / 255)
 if __name__ == '__main__':
-    d, out = sys.argv[2:4]; crf = float(sys.argv[4]) if len(sys.argv) > 4 else 22; t = time.time(); us = np.load(d + '/us.npy'); n = len(us); fs = [d + '/%03d.png' % i for i in range(n)]
+    d, out = sys.argv[2:4]; crf = float(sys.argv[4]) if len(sys.argv) > 4 else 27; t = time.time(); us = np.load(d + '/us.npy'); n = len(us); fs = [d + '/%03d.png' % i for i in range(n)]
     size = Image.open(fs[0]).size; size = (size[0] // 2 * 2, size[1] // 2 * 2); gw, gh = motion.GRID[fmt]
     with ProcessPoolExecutor(5) as ex:
         fl = list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(n - 1)], chunksize=4)) + [(np.zeros((gh, gw, 2)), None)]
         e = sum(ex.map(edge, fs, chunksize=4), [])
-        o, desc, codec = x264enc.encode(ex.map(yuv, [(f, size) for f in fs]), *size, crf, GOP, extra='aq-mode=3:aq-strength=0.8:psy-rd=1.0,0.15:deblock=-1,-1')
+        o, desc, codec = x264enc.encode(ex.map(yuv, [(f, size) for f in fs]), *size, crf, GOP, extra=os.environ.get('X264', 'level=5.1:ref=4:chroma-qp-offset=-6:aq-mode=3:aq-strength=1.3:psy-rd=0.7,0:deblock=-1,-1'))
     # Side data: hat motion for every frame; set motion, hat outlines and a tiny background without the hat while the room is there. Delta-coded along rows and deflated.
     nr = 0
     while nr < n and all(os.path.exists(d + '/%s%03d.png' % (k, nr)) for k in 'ab'): nr += 1
     hat, fs_ = q8(np.stack([f[0] for f in fl])); room, rs = q8(np.stack([f[1] if f[1] is not None else np.zeros((gh, gw, 2)) for f in fl[:nr]])); mk = np.stack([np.asarray(Image.open(d + '/a%03d.png' % i)) for i in range(nr)])
-    bk = np.stack([np.asarray(Image.open(d + '/b%03d.png' % i).convert('RGB')) for i in range(nr)]); bk = (bk.astype(int) + 2 >> 2).clip(0, 63).astype(np.uint8)      # 6 bits are plenty: it only ever corrects a sliver beside the hat
+    bk = np.stack([np.asarray(Image.open(d + '/b%03d.png' % i).convert('RGB')) for i in range(nr)]); bk = (bk.astype(int) + 2 >> 2).clip(0, 63).astype(np.uint8)      # 6 bits are plenty
+    # It only ever corrects a sliver beside the hat (elsewhere it cancels out), so keep a ring round the outline and drop the rest.
+    grow = lambda m, k: np.stack([np.asarray(Image.fromarray((x * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * k + 1))) > 0 for x in m]); far = max(mk.shape[1:]) // 25
+    near = grow(mk > 0, far) & grow(mk < 250, far); near[:-1] |= near[1:]; near[1:] |= near[:-1]; bk[~near] = 0
     dl = lambda a, ax: np.diff(a.astype(np.int16), axis=ax, prepend=0).astype(np.uint8).tobytes(); z = zlib.compressobj(9, zlib.DEFLATED, -15); side = z.compress(dl(hat, 2) + dl(room, 2) + dl(mk, 2) + dl(bk, 2)) + z.flush()
     H = dict(w=size[0], h=size[1], codec=codec, desc=base64.b64encode(desc).decode(), gop=GOP, gw=gw, gh=gh, mw=mk.shape[2], mh=mk.shape[1], bw=bk.shape[2], bh=bk.shape[1], room=nr, side=len(side), u=[round(float(x), 6) for x in us], s=[len(x[0]) for x in o], fs=fs_, rs=rs, e=e)
     j = json.dumps(H, separators=(',', ':')).encode()
     with open(out, 'wb') as fo: fo.write(b'WFLM' + len(j).to_bytes(4, 'little') + j + side + b''.join(x[0] for x in o))
-    print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), 'side data %.0f kB, first 8 frames %.0f kB' % (len(side) / 1e3, sum(len(x[0]) for x in o[:8]) / 1e3), '%.0fs' % (time.time() - t))
+    print(fmt, n, 'frames', size, codec, 'crf', crf, '%.2f MB' % (os.path.getsize(out) / 1e6), 'side data %.0f kB (background %.0f), first 8 frames %.0f kB' % (len(side) / 1e3, len(zlib.compress(dl(bk, 2), 9)) / 1e3, sum(len(x[0]) for x in o[:8]) / 1e3), '%.0fs' % (time.time() - t))

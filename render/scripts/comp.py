@@ -5,7 +5,7 @@ from PIL import Image
 CREAM = np.array([0.9131, 0.8714, 0.8308])          # #F5F0EB in linear light
 WOOL = np.array([.925, .85, .795], 'f4')                # exposure and balance of the sauna light on the wool
 def wood(b): l = b @ np.array([.2126, .7152, .0722], 'f4'); return (l[..., None] + (b - l[..., None]) * .93) * np.array([.95, .945, .925], 'f4')
-MASK = dict(m=(150, 326), d=(320, 180)); BACK = dict(m=(48, 104), d=(96, 54))
+MASK = dict(m=(150, 326), d=(320, 180))
 SMOKE = np.array([.63, .455, .29])
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def grade(x, sh=.92):
@@ -47,7 +47,7 @@ def frame(a):
     if b is not None:       # hat outline, so the page can move hat and room separately between frames
         Image.fromarray((np.clip(h[..., 3], 0, 1) * 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/a%03d.png' % (dst, i))
     back = [] if b is not None else None; im = compose(s, h, b, back)
-    if back: Image.fromarray(np.clip(back[0] * 255 + .5, 0, 255).astype(np.uint8)).resize(BACK[fmt], Image.BOX).save('%s/b%03d.png' % (dst, i))
+    if back: Image.fromarray(np.clip(back[0] * 255 + .5, 0, 255).astype(np.uint8)).resize(MASK[fmt], Image.BOX).save('%s/b%03d.png' % (dst, i))
     rng = np.random.default_rng(i); Image.fromarray(np.clip(im * 255 + rng.random(im.shape), 0, 255).astype(np.uint8)).save('%s/%03d.png' % (dst, i), compress_level=1); return i
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor

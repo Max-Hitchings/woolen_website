@@ -15,7 +15,8 @@ M = np.array([[.2126, .7152, .0722], [-.1146, -.3854, .5], [.5, -.4542, -.0458]]
 def to_yuv(rgb):
     """float sRGB HxWx3 in 0..1 → 8-bit BT.709 video-range 4:2:0 planes, dithered against banding."""
     H, W = rgb.shape[:2]; y = rgb @ M.T; rng = np.random.default_rng(1); q = lambda p, k, o: np.clip(p * k + o + rng.random(p.shape), 0, 255).astype(np.uint8)
-    c = (y[0::2, 0::2, 1:] + y[1::2, 0::2, 1:] + y[0::2, 1::2, 1:] + y[1::2, 1::2, 1:]) / 4; return q(y[..., 0], 219, 16), q(c[..., 0], 224, 127.5), q(c[..., 1], 224, 127.5)
+    c = (y[0::2, 0::2, 1:] + y[1::2, 0::2, 1:] + y[0::2, 1::2, 1:] + y[1::2, 1::2, 1:]) / 4; k = lambda a: (np.roll(a, 1, 0) + 2 * a + np.roll(a, -1, 0)) / 4; m = lambda a: k(k(a).swapaxes(0, 1)).swapaxes(0, 1); e = c.copy(); c = m(m(c)); c[[0, 1, -2, -1]] = e[[0, 1, -2, -1]]; c[:, [0, 1, -2, -1]] = e[:, [0, 1, -2, -1]]      # colour noise only costs bits: the felt's texture is all in the brightness
+    return q(y[..., 0], 219, 16), q(c[..., 0], 224, 128), q(c[..., 1], 224, 128)
 def encode(frames, w, h, crf=22, gop=8, preset='veryslow', extra=''):
     u, a = libs(); c = a.avcodec_alloc_context3(a.avcodec_find_encoder_by_name(b'libx264')); assert c
     def o(k, v):

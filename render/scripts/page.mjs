@@ -5,7 +5,7 @@
 //   node page.mjs record <WxH@dpr> <out dir> <frames> [scale]     even steps as 0000.png… for movie.swift
 //   node page.mjs eval   <WxH@dpr> <u> <js>
 //   node page.mjs load   <WxH@dpr> <out dir> [early]              throttled 4G filmstrip (early: scroll before it has loaded)
-// Env: URL (default http://localhost:3000/), REDUCED=1
+// Env: URL (default http://localhost:3000/), REDUCED=1, FILM=path plays that .film instead of the site's own
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -35,10 +35,11 @@ async function launch() {
     await s("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile: phone, screenWidth: w, screenHeight: h });
     if (phone) await s("Emulation.setTouchEmulationEnabled", { enabled: true });
     if (process.env.REDUCED) await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    if (process.env.FILM) { const body = fs.readFileSync(process.env.FILM).toString("base64"); subs.push((m) => { if (m.sessionId === sessionId && m.method === "Fetch.requestPaused") s("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 200, body }); }); await s("Fetch.enable", { patterns: [{ urlPattern: "*.film" }] }); }
     const ev = async (x) => { const r = await s("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
     const shot = async (scale = 1, q) => Buffer.from((await s("Page.captureScreenshot", { format: q ? "jpeg" : "png", quality: q, clip: { x: 0, y: await ev("scrollY"), width: w, height: h, scale }, optimizeForSpeed: true })).data, "base64");
     const open = async (film = true) => { await s("Page.navigate", { url: URL_ }); for (let k = 0; k < 400; k++) { await sleep(100); if (await ev(film ? "+(document.querySelector('.hero-track canvas')?.style.opacity||0)===1 || !!document.querySelector('.hero-track[data-still]')" : "document.readyState==='complete'")) return; } throw new Error("film never came up"); };
-    const filmDone = async () => { if (await ev("!!document.querySelector('.hero-track[data-still]')")) return; for (let k = 0; k < 600; k++) { if (Object.values(net).some((n) => n.url.endsWith(".film") && n.bytes)) return; await sleep(100); } };
+    const filmDone = async () => { if (await ev("!!document.querySelector('.hero-track[data-still]')")) return; for (let k = 0; k < 600; k++) { if (Object.values(net).some((n) => n.url.endsWith(".film") && n.end)) return; await sleep(100); } };
     const go = (u) => ev(`(()=>{document.documentElement.style.scrollBehavior='auto';const t=document.querySelector('.hero-track');scrollTo(0,${u}*(t.offsetHeight-t.firstElementChild.offsetHeight))})()`);
     return { s, ev, shot, open, go, filmDone, logs, net, w, h, dpr, phone, subs };
   };
