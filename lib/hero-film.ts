@@ -115,7 +115,7 @@ void main(){
   uvec2 g = uvec2(gl_FragCoord.xy) + uvec2(uint(seed) * 97u, uint(seed) * 57u);
   float n = hash(g) + hash(g + 4001u) - 1.;
   float l = dot(c, vec3(.2126, .7152, .0722));
-  o = vec4(c + n * mix(.030, .009, smoothstep(.15, .9, l)), 1.);
+  o = vec4(c + n * mix(.030, .012, smoothstep(.15, .9, l)), 1.);
 }`;
 
 export const canPlayFilm = () =>

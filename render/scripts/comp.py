@@ -21,6 +21,7 @@ def grid(s, H, W, n=240):
 def vapour(x, y, t):
     """Rising, folded wisps, 0..1."""
     if x.max() > 1: x, y = x * .8, y * 1.25          # wide frame: rounder folds, or the wisps read as a curtain
+    else: x = x + .42                                 # a stretch of the pattern with no plume right under the hat
     wx = fbm(x * 1.5, y * .9 + t, t * .5, 3, 3); wy = fbm(x * 1.4 + 9, y * .8 + t, t * .5, 5, 3); return smooth(fbm(x * 1.7 + 1.1 * wx, y * .75 + t * 1.4 + .8 * wy, t * .6, 9, 5), -.18, .62)
 def backdrop(s, H, W):
     """Page cream with a faint pool of light and the last of the vapour, so the hat hangs in air rather than on a flat colour."""

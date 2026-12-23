@@ -114,7 +114,7 @@ body:has(.hero-track > [data-tone="dark"]) {
 @media (max-aspect-ratio: 1/1) {
   .hero-fade {
     background-image:
-      linear-gradient(var(--edge-top) 2px, color-mix(in srgb, var(--edge-top) 45%, transparent) 24px, transparent 64px),
+      linear-gradient(var(--edge-top) 7px, color-mix(in srgb, var(--edge-top) 45%, transparent) 28px, transparent 66px),
       linear-gradient(
         to top,
         var(--edge-end) calc(100lvh - 100svh + 4px),
