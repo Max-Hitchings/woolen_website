@@ -46,22 +46,22 @@ body {
 }
 
 .hero-track[data-still] {
-  height: 100svh;
+  height: 100lvh;
 }
 
 .hero-track[data-still] > div {
   position: relative;
-  height: 100svh;
+  height: 100lvh;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-track {
-    height: 100svh;
+    height: 100lvh;
   }
 
   .hero-track > div {
     position: relative;
-    height: 100svh;
+    height: 100lvh;
   }
 }
 
@@ -71,12 +71,36 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 42%;
+  object-position: 50% 82%;
 }
 
 @media (min-aspect-ratio: 1/1) {
   .hero-picture {
     object-position: 62% 50%;
+  }
+}
+
+/* Safari fills the areas behind the Dynamic Island and its toolbar with the pinned
+   stage's background, so the picture melts into that colour at both ends. The
+   film sets --edge frame by frame. */
+.hero-track > div {
+  --edge: #24150b;
+  background-color: var(--edge);
+}
+
+body:has(.hero-track > [data-tone="dark"]) {
+  background-color: #24150b;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .hero-track > div::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--edge), transparent) top / 100% 88px no-repeat,
+      linear-gradient(transparent, var(--edge)) bottom / 100% 64px no-repeat;
   }
 }
 

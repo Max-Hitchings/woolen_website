@@ -22,8 +22,8 @@ LOGO = np.array([0, 1.187, -.293])     # wordmark centre in the hat's own frame 
 LOGO_N = np.array([0, .815, .579])
 
 F = dict(
-    m=dict(yaw0=-24, w0=2.92, wt=3.02, w1=.485, d0=9.2, dt=10.5, d1=3.3, lift=3.1, lag=.040, tip=60, h0=2.18, sh0=(0, -.13), sht=(0, .06), sh1=(0, -.03), ap0=.26, apt=.13, ap1=.085),
-    d=dict(yaw0=-30, w0=5.75, wt=4.75, w1=1.12, d0=9.7, dt=10.5, d1=3.9, lift=2.1, lag=.012, tip=54, h0=1.45, sh0=(-.15, .035), sht=(-.115, .0), sh1=(0, .02), ap0=.26, apt=.13, ap1=.10),
+    m=dict(yaw0=-24, w0=2.92, wt=3.02, w1=.485, d0=9.2, dt=10.5, d1=3.3, lift=3.1, lag=.040, tip=52, h0=2.18, sh0=(0, -.13), sht=(0, .06), sh1=(0, -.03), near=.11, ap0=.26, apt=.13, ap1=.085),
+    d=dict(yaw0=-30, w0=5.75, wt=4.75, w1=1.12, d0=9.7, dt=10.5, d1=3.9, lift=2.1, lag=.012, tip=47, h0=1.45, sh0=(-.15, .035), sht=(-.115, .0), sh1=(0, .02), near=.04, ap0=.26, apt=.13, ap1=.10),
 )
 
 def state(fmt, u):
@@ -45,7 +45,7 @@ def state(fmt, u):
     follow = f['lift'] * ss(u, .035 + f['lag'], .36 + f['lag'] * 1.5)
     zoom = ss(u, .59, .985)
     base = lerp(.42, .5, ss(u, .05, .40)) + follow
-    w = mlog(lerp(f['w0'], f['wt'], ss(u, .04, .36)), f['w1'], zoom)
+    w = mlog(lerp(f['w0'], f['wt'], ss(u, .04, .36)), f['w1'], zoom) * (1 - f['near'] * (ss(u, .32, .52) - ss(u, .53, .70)))      # lean in while the inside is on show
     d = mlog(lerp(f['d0'], f['dt'], ss(u, .04, .36)), f['d1'], zoom)
     h = lerp(lerp(f['h0'], .75, ss(u, .05, .42)), .42, zoom)
     logo = pos + R @ LOGO

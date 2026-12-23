@@ -56,12 +56,17 @@ export default function Hero() {
         p.style.transform = `translate3d(0, ${(1 - inn) * 14 - off * 10}px, 0)`;
         p.style.visibility = inn * (1 - off) === 0 ? "hidden" : "visible";
       });
-      stage.current!.dataset.tone = u < 0.235 ? "dark" : "light";
+      if (film) {
+        stage.current!.dataset.tone = u < 0.235 ? "dark" : "light";
+        stage.current!.style.setProperty("--edge", film.edge());
+      }
     };
 
     const nav = () => {
       const box = section.current!.getBoundingClientRect();
-      const tone = box.bottom > 72 ? stage.current!.dataset.tone : undefined;
+      const over = box.bottom > 72;
+      if (!film) stage.current!.dataset.tone = over ? "dark" : "light";
+      const tone = over ? stage.current!.dataset.tone : undefined;
       if (root.dataset.hero === tone) return;
       if (tone) root.dataset.hero = tone;
       else delete root.dataset.hero;
@@ -96,6 +101,7 @@ export default function Hero() {
       stop();
       film?.destroy();
       film = undefined;
+      stage.current!.style.removeProperty("--edge");
       setStill(true);
       paint(0, false);
       nav();
@@ -155,7 +161,7 @@ export default function Hero() {
       <div
         ref={stage}
         data-tone="dark"
-        className="group sticky top-0 h-lvh w-full overflow-hidden bg-cream"
+        className="group sticky top-0 h-lvh w-full overflow-hidden"
       >
         <picture>
           <source media={WIDE} srcSet="/hero/desktop.avif" type="image/avif" />
@@ -173,16 +179,16 @@ export default function Hero() {
         <canvas ref={canvas} aria-hidden="true" className="hero-picture opacity-0" />
 
         {/* Copy is laid out in the small viewport, so Safari's toolbar never moves it. */}
-        <div className="absolute inset-x-0 top-0 h-svh px-6 pb-7 lg:px-[7vw] lg:pb-[9vh]">
+        <div className="absolute inset-x-0 top-0 z-10 h-svh px-6 pb-7 lg:px-[7vw] lg:pb-[9vh]">
           <div className="relative flex h-full flex-col justify-end lg:max-w-[30rem] lg:justify-center">
             <div className="grid items-end lg:items-center">
               <div ref={intro} className="[grid-area:1/1]">
-                <h1 className="font-serif text-[44px] font-light leading-[1.04] tracking-[-0.015em] text-off-white lg:text-[clamp(56px,5.6vw,104px)]">
+                <h1 className="font-serif text-[42px] font-light leading-[1.04] tracking-[-0.015em] text-off-white lg:text-[clamp(56px,5.6vw,104px)]">
                   Made for
                   <br />
                   modern rituals
                 </h1>
-                <p className="mt-4 max-w-[19rem] text-[15px] font-light leading-relaxed text-off-white/85 lg:mt-6 lg:max-w-[24rem] lg:text-[17px]">
+                <p className="mt-3.5 max-w-[19rem] text-[15px] font-light leading-relaxed text-off-white/85 lg:mt-6 lg:max-w-[24rem] lg:text-[17px]">
                   Protect your hair, skin and health. Extend every session.
                 </p>
               </div>

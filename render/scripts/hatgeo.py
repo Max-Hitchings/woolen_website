@@ -172,7 +172,7 @@ def deform(g, logo_sdf=None):
     # displacement on the band faces the other way (towards the wearer)
     inner = np.arange(len(part)) > np.where(part == 1)[0].mean()
     disp = disp + ((part == 1) & ~inner) * roll - ((part == 1) & inner) * roll * .5
-    disp = disp + (part == 2) * (groove * .9 - roll * .5)
+    disp = disp + (part == 2) * (groove * 1.35 - roll * .5)
     edge_w = np.clip(1 - A / 14, 0, 1)
     disp = disp * 1.0
     if logo_sdf is not None:
@@ -308,7 +308,7 @@ def satin_rungs(polys, pitch=.165):
             y = c[1] - .06; hits = []
             for yy in np.linspace(lo[1] + 1.2, hi[1] - 1.2, 200):
                 if seg_dist(np.array([[c[0], yy]]), [p])[0] < 0: hits.append(yy)
-            y = np.mean(hits); walk([(lo[0] + 1.02, y), (hi[0] - .55, y)], .10, .55)
+            y = np.mean(hits); walk([(lo[0] + 1.02, y), (hi[0] - .92, y)], .10, .55)
         elif nm == 'n':
             xs = lo[0] + .51; walk([(xs, lo[1]), (xs, hi[1] - .08)], .10, .62)
             xr = hi[0] - .52; yt = hi[1] - .50; cx = (xs + xr) / 2 + .12; R = xr - cx; ang = np.linspace(np.pi * .80, 0, 80); cy = yt - R * .95

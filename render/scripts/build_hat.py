@@ -116,7 +116,7 @@ def tint(P, n, spread=.13):
 def clear(P, N, bl, hgt):
     """Lower or drop fibres over the embroidery and in the stitch groove."""
     uv = bl(np.where(np.abs(g['uv']) > 900, 60, g['uv'])); s = sdf(uv); a_ = bl(A[..., None])[:, 0]
-    keep = s > .03; sc = np.clip(.35 + s / .9, .35, 1); da = np.abs(a_ - H.STITCH_A); sc = np.where(da < 1.0, sc * np.clip(.12 + da / .9, .12, 1), sc); keep &= ~((da < .24) & (rng.random(len(s)) < .85))
+    keep = s > .03; sc = np.clip(.35 + s / .9, .35, 1); da = np.abs(a_ - H.STITCH_A); sc = np.where(da < 1.0, sc * np.clip(.08 + da / .9, .08, 1), sc); keep &= ~((da < .24) & (rng.random(len(s)) < .85))
     return keep, hgt * sc, a_
 total = (cell * dens).sum() * FS; say('area out/in mm2', int((cell * (pc <= 1)).sum()), int((cell * (pc > 1)).sum()), 'mat fibres', int(total))
 def population(name, weight, n, L, hh, kind, k, r, curl, sp=.13):
@@ -168,14 +168,14 @@ for s0 in np.linspace(.15, .85, 5):
 def stitch(face, a_line, name, lift):
     js = np.where(np.isin(part, [face]))[0]; jx = js[np.argmin(np.abs(A[0, js] - a_line))]; X = g['P'][:, jx] + g['D'][jx] * g['N'][:, jx] + low[:, jx][:, None] * g['N'][:, jx]
     wob = -.10 * H.noise(np.stack([st_X[:, 0], st_X[:, 1], st_X[:, 2] * 0], -1), 23., 21) if face == 0 else 0
-    Nx = g['N'][:, jx] * (1 if face == 0 else -1); L = st['length']; n = st['count']; pitch = st['pitch']; k = 13; u = np.linspace(0, 1, k)
-    s = (np.arange(n)[:, None] + .5 + (u - .5) * .985 + rng.normal(0, .018, (n, 1))) * pitch; s = s % L[-1]
+    Nx = g['N'][:, jx] * (1 if face == 0 else -1); L = st['length']; n = st['count']; pitch = st['pitch']; k = 13; u = np.linspace(0, 1, k); fill = .985 if face == 0 else .90
+    s = (np.arange(n)[:, None] + .5 + (u - .5) * fill + rng.normal(0, .018, (n, 1))) * pitch; s = s % L[-1]
     Xc = np.concatenate([X, X[:1]]); Nc = np.concatenate([Nx, Nx[:1]]); it = lambda F: np.stack([np.interp(s, L, F[:, c]) for c in range(3)], -1); P, N = it(Xc), it(Nc)
     tg = np.gradient(P, axis=1); tg /= np.linalg.norm(tg, axis=-1, keepdims=True); sd = np.cross(N, tg); prof = np.clip(np.sin(np.pi * u), 0, 1) ** .38
     h = -.8 + (.8 + lift + rng.normal(0, .02, (n, 1))) * prof; side = ((u - .5) * .16 + rng.normal(0, .02, (n, 1)))
     f = rope(P + h[..., None] * N + side[..., None] * sd, N, .170, 3, 9, 5.2, k); m = len(f); t_ = np.clip(np.tile(1 + rng.normal(0, .04, n), 27) + rng.normal(0, .05, m), .6, 1.3)[:, None] * np.ones(3)
     curves(name, f, np.full(k, .021), STI, t_); say(name, n)
 st_X, _, _ = H.stitch_length(g)
-stitch(0, H.STITCH_A, 'stitch_out', -.20); stitch(2, H.STITCH_A, 'stitch_in', .02)
+stitch(0, H.STITCH_A, 'stitch_out', -.20); stitch(2, H.STITCH_A, 'stitch_in', .05)
 np.savez(os.path.join(HERE, '../work/hat_meta.npz'), logo=on_surface(np.array([[0., 2.7]]))[0][0], stitch=st_X[np.argmin(abs(phi))], size=np.ptp(V, axis=(0, 1)))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT), compress=False); say('saved', os.path.getsize(OUT) // 2 ** 20, 'MB')

@@ -22,6 +22,8 @@ type Header = {
   s: number[];
   /** Motion field scale, in frame widths. */
   fs: number[];
+  /** Colour of the picture's top and bottom edge, r g b for every frame. */
+  e: number[];
 };
 
 type Picture = {
@@ -256,6 +258,15 @@ export class HeroFilm {
     const a = this.head!.u;
     const i = Math.min(Math.floor(x), a.length - 2);
     return a[i] + (a[i + 1] - a[i]) * (x - i);
+  }
+
+  /** Edge colour of the picture on screen. */
+  edge() {
+    const { e } = this.head!;
+    const i = Math.min(Math.floor(this.x), e.length / 3 - 2);
+    const t = this.x - i;
+    const c = [0, 1, 2].map((k) => Math.round(e[i * 3 + k] * (1 - t) + e[i * 3 + 3 + k] * t));
+    return `rgb(${c.join(" ")})`;
   }
 
   /** Advance towards the scroll position and draw. dt in seconds. */

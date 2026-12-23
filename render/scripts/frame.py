@@ -9,7 +9,7 @@ def setup(fmt, spp=64, pct=100, dn=True, fibres=True):
     REF.update(R.build(fmt)); R.settings(*SIZE[fmt], spp, pct, dn); tl = REF['studio']; hc = REF['hat']
     # Studio light: same direction as the sauna key so the wool never changes character, with a broad cream fill.
     for nm, loc, size, e, col in (('T_key', (-5.6, -3.2, 5.8), 2.0, 1000, (1, .985, .965)), ('T_fill', (5.5, -6.5, 1.5), 6, 300, (1, .978, .945)), ('T_under', (0, -4, -6), 5, 520, (1, .975, .935)), ('T_back', (4.5, 5.5, 4), 4, 380, (1, .985, .96)), ('T_top', (0, 0, 8), 5, 120, (1, .985, .965))):
-        o = R.area(tl, nm, loc, (0, 0, .4), size, e, col); o['loc'] = loc
+        o = R.area(tl, nm, loc, (0, 0, .4), size, e, col); o['loc'] = loc; o['e0'] = e
     REF['fibres'] = fibres; REF['fmt'] = fmt; REF['pct'] = pct; REF['spp'] = spp; REF['dn'] = dn
     # The hat stays put and the world moves around it: same picture, but Cycles never has to re-index 2.5 M fibres.
     rig = bpy.data.objects.get('rig') or bpy.data.objects.new('rig', None)
@@ -20,7 +20,11 @@ def setup(fmt, spp=64, pct=100, dn=True, fibres=True):
 def apply(u):
     s = C.state(REF['fmt'], u); R.pose(REF['cam'], s['loc'], s['at'], s['w'], shift=s['shift'], D=s['ap'], focus=s['focus'])
     M = Matrix(s['R'].tolist()).to_4x4(); M.translation = Vector(s['pos']); REF['rig'].matrix_world = M.inverted()
-    for o in REF['studio'].objects: o.location = Vector(o['loc']) + Vector((0, 0, s['pos'][2] - .5))
+    soft = 1 - .25 * C.ss(u, .66, .94)      # let the key rake across the felt as the camera closes in
+    for o in REF['studio'].objects:
+        if o.name.startswith(('T_fill', 'T_under')): o.data.energy = o['e0'] * soft
+        if o.name.startswith('T_key'): o.data.energy = o['e0'] * (1 + .60 * C.ss(u, .66, .94))
+        o.location = Vector(o['loc']) + Vector((0, 0, s['pos'][2] - .5))
     return s
 def mode(m):
     """T: studio light on the hat. H: sauna light on the hat (set lights it but is unseen). B: the set, with the hat only casting its shadow."""
