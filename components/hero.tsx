@@ -219,16 +219,16 @@ export default function Hero() {
         <div className="hero-fade" />
 
         {/* Copy is laid out in the small viewport, so Safari's toolbar never moves it. */}
-        <div className="absolute inset-x-0 top-0 z-10 h-svh px-6 pb-7 lg:px-[7vw] lg:pb-[9vh]">
-          <div className="relative flex h-full flex-col justify-end lg:max-w-[max(30rem,38vw)] lg:justify-center">
-            <div className="grid items-end lg:items-center">
+        <div className="absolute inset-x-0 top-0 z-10 h-svh px-6 pb-7 wide:px-[min(7vw,max(1.5rem,12vw-4.5rem))] wide:pb-[max(0.5rem,14vh-3rem)]">
+          <div className="relative flex h-full flex-col justify-end wide:max-w-[38vw] wide:justify-center">
+            <div className="grid items-end wide:items-center">
               <div ref={intro} className="[grid-area:1/1]">
-                <h1 className="font-serif text-[42px] font-light leading-[1.04] tracking-[-0.015em] text-off-white lg:text-[clamp(56px,5.6vw,150px)]">
+                <h1 className="font-serif text-[clamp(42px,6.6vw,68px)] font-light leading-[1.04] tracking-[-0.015em] text-off-white wide:text-[clamp(36px,min(5.6vw,12.5vh),150px)]">
                   Made for
                   <br />
                   modern rituals
                 </h1>
-                <p className="mt-3.5 max-w-[19rem] text-[15px] font-light leading-relaxed text-off-white/85 lg:mt-[max(1.5rem,1.7vw)] lg:max-w-none lg:text-[clamp(17px,1.18vw,30px)]">
+                <p className="mt-3.5 text-[clamp(15px,2vw,20px)] font-light leading-relaxed text-off-white/85 wide:mt-[max(min(1.5rem,3.5vh),1.7vw)] wide:text-[clamp(16px,1.18vw,30px)]">
                   <span className="inline-block">Protect your hair, skin and health.</span>{" "}
                   <span className="inline-block">Extend every session.</span>
                 </p>
@@ -239,7 +239,7 @@ export default function Hero() {
                   ref={(el) => {
                     captions.current[i] = el;
                   }}
-                  className="invisible max-w-[20rem] font-serif text-[27px] font-normal leading-[1.18] text-charcoal opacity-0 [grid-area:1/1] lg:max-w-[9.5em] lg:text-[clamp(32px,2.7vw,72px)]"
+                  className="invisible max-w-[12em] font-serif text-[clamp(27px,3.9vw,40px)] font-normal leading-[1.18] text-charcoal opacity-0 [grid-area:1/1] wide:max-w-[9.5em] wide:text-[clamp(28px,2.7vw,72px)]"
                 >
                   {c.text}
                 </p>
@@ -247,7 +247,7 @@ export default function Hero() {
             </div>
             <a
               href="#waitlist"
-              className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-off-white px-8 text-[13px] font-medium uppercase tracking-[0.12em] text-charcoal transition-colors duration-300 hover:bg-cream group-data-[tone=light]:bg-charcoal group-data-[tone=light]:text-off-white sm:w-auto sm:self-start lg:mt-[max(2.25rem,2.5vw)] lg:min-h-[max(52px,3.5vw)] lg:px-[max(2rem,2.2vw)] lg:text-[clamp(13px,0.9vw,22px)]"
+              className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-off-white px-8 text-[13px] font-medium uppercase tracking-[0.12em] text-charcoal transition-colors duration-300 hover:bg-cream group-data-[tone=light]:bg-charcoal group-data-[tone=light]:text-off-white sm:w-auto sm:self-start wide:mt-[max(min(2.25rem,5vh),2.5vw)] wide:min-h-[max(52px,3.5vw)] wide:px-[max(2rem,2.2vw)] wide:text-[clamp(13px,0.9vw,22px)]"
             >
               Join the waitlist
               <span aria-hidden="true">&rarr;</span>

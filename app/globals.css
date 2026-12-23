@@ -39,6 +39,9 @@ body {
   color: var(--deep-brown);
 }
 
+/* The hero has one film for upright screens and one for wide ones; its copy follows the same split. */
+@custom-variant wide (@media (min-aspect-ratio: 1/1));
+
 /* Homepage hero: a tall track with one pinned stage. Lengths use the small and
    large viewport units so Safari's toolbar can come and go without a resize. */
 .hero-track {
@@ -72,6 +75,13 @@ body {
   height: 100%;
   object-fit: cover;
   object-position: 50% 82%;
+}
+
+/* Tablets see less of the tall picture, so they keep the part with the whole hat. */
+@media (min-aspect-ratio: 5/8) {
+  .hero-picture {
+    object-position: 50% 60%;
+  }
 }
 
 @media (min-aspect-ratio: 1/1) {
