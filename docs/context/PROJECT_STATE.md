@@ -1,7 +1,7 @@
 # Project State
 
 ## Last Updated
-2026-03-29
+2026-12-22
 
 ## Current Repo Purpose
 This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product as desirable and effectively sold out, educate visitors on why sauna hats matter, and capture waitlist demand.
@@ -46,3 +46,4 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The contact, shipping, and returns pages now consistently direct support enquiries to `hello@wearwoolen.com`.
 - The sold-out framing and waitlist CTA pattern are present across the experience.
 - Brand and layout direction are established, but production-ready proof, integrations, and final launch polish are still in progress.
+- The hero uses a BXC2 Rev 02 visual variant with a turned, lockstitched hem, a photographed felt texture and rebuilt tonal embroidery under softer daylight. The manufacturing STEP still has the earlier cut edge. The scroll shows the felt, folded underside and wordmark. Reduced motion retains the static opening scene. The separate product card still uses its earlier studio photograph.

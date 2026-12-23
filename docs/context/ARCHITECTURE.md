@@ -52,3 +52,8 @@ The homepage is assembled in `app/page.tsx` from focused section components in `
 - When a real waitlist provider is added, keep the API route as the integration boundary so the frontend form contract can remain stable.
 
 
+
+## Homepage hero motion
+- `components/hero.tsx` and `components/hero.module.css` align the turned-hem render and a separate Cycles shadow pass on the cover-sized `public/images/sauna-bench.webp` scene. The benchmark composition is 1127 × 1400.
+- Only the opening render and empty bench are needed at first paint. Scroll progress selects transparent WebP angles 0–36 from `public/images/bxc2-r02/`. The canvas draws the closest ready frame while nearby angles decode. A second render covers the lower centre of frame 36 for the close-up. The transparent shadow image uses a 1.4× camera field relative to the opening frame. The render source scripts are under `output/bxc2-r02/turned-hem/source/`.
+- Reduced motion and unavailable canvas support keep the static hero and same waitlist link. CAD data and Blender stay out of the runtime.

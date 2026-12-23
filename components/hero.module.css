@@ -1,0 +1,96 @@
+/* The bench, shadow and opening render share one cover-sized photo plane. */
+.scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 80.5svh);
+  aspect-ratio: 1127 / 1400;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.hat {
+  position: absolute;
+  left: 36.93%;
+  top: 37.38%;
+  width: 60%;
+  aspect-ratio: 4 / 3;
+}
+
+/* The shadow receiver used a 1.4× wider camera gate than the product. */
+.shadow {
+  position: absolute;
+  left: 24.93%;
+  top: 30.135%;
+  width: 84%;
+  aspect-ratio: 4 / 3;
+  opacity: calc(.83 * var(--contact, 1));
+  background: url("/images/bxc2-r02/shadow.webp") center / contain no-repeat;
+  mix-blend-mode: multiply;
+  filter: blur(1px);
+  mask-image: linear-gradient(transparent 46%, black 63%);
+}
+
+/* The macro uses twice the focal length and is registered to the lower centre of frame 36. */
+.detail {
+  position: absolute;
+  width: 50%;
+  left: 25%;
+  top: 50%;
+  opacity: 0;
+  mask-image: radial-gradient(ellipse closest-side, black 64%, transparent);
+}
+
+.detail[data-load] {
+  aspect-ratio: 4 / 3;
+  background: url("/images/bxc2-r02/detail.webp") center / cover;
+}
+
+@media (max-width: 640px) {
+  .detail[data-load] {
+    background-image: url("/images/bxc2-r02/detail-small.webp");
+  }
+}
+
+/* Keep the text legible without shading the wool on wider screens. */
+.intro {
+  isolation: isolate;
+}
+
+.intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, rgb(42 36 32 / 80%), rgb(42 36 32 / 47%) 55%, transparent);
+}
+
+@media (min-width: 740px) {
+  .intro::before {
+    top: -96px;
+    width: max(560px, 52%);
+    background: radial-gradient(ellipse 100% 100% at left bottom, rgb(42 36 32 / 85%) 6%, rgb(42 36 32 / 56%) 58%, transparent);
+  }
+}
+
+.caption > div {
+  position: absolute;
+  bottom: 112px;
+  left: 24px;
+  pointer-events: none;
+}
+
+@media (min-aspect-ratio: 112/100) {
+  .caption > div:first-child {
+    bottom: 40%;
+  }
+}
+
+@media (min-aspect-ratio: 112/100) and (max-height: 560px) {
+  .caption > div:last-child {
+    bottom: 22px;
+    left: auto;
+    right: 24px;
+    text-align: right;
+  }
+}

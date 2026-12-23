@@ -38,3 +38,12 @@
 - Change: Made the shared header wordmark link back to the homepage.
 - Why: The top-left brand mark should behave like a standard home navigation affordance across the site.
 - Follow-up: Keep shared header navigation behavior consistent if additional clickable brand elements are introduced.
+
+## 2026-12-22
+- Kept the existing homepage and added a scroll-controlled lift, tilt and wordmark close-up to the hero only. Using the original photograph preserves the starting appearance and avoids loading a CAD model. The turn is a perspective effect with no rear view.
+- Used neutral wordmark copy because the requested embroidery description differs from the existing product image description.
+- Follow-up on 2026-12-22 replaced the cutout with a Blender sequence from BXC2-R02.step. The 1 December sampling pack supersedes the raised front and confirms flat satin embroidery, 33.63 × 8 mm at an 18 mm baseline. STEP SHA-256 is `e06c99421706954d1f95e42465ad4500c0ff16be7e8d696f5c02c5297d16bc89`.
+- Kept the bench composition and waitlist path. The felt fibres, tonal stitches and warm light are visual approximations for the web, without a claim of physical sample approval.
+- 2026-12-22. The revised website renders show a turned-under hem with lockstitching as requested. The interior return and seam depth were inferred from earlier A/B/C prototype photos, particularly IMG_0140, IMG_0144 and IMG_0152. Their geometry is not proof of the finished Rev 02 sample. Keep the original manufacturing STEP and tech pack separate from the visual variant.
+- Updated the shader using the manufactured-hat texture reference and the thread paths using the original wordmark SVG. Replaced the approximate CSS contact shadow with a separately rendered shadow pass.
+- Relit the hero and turn sequence with brighter directional daylight and softer fill so the pale wool, lockstitching and embroidery remain visible. Limited the desktop text gradient to the left side of the image.
