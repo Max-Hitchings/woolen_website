@@ -43,7 +43,7 @@ class Strips {
 
 /** Wide screens get their own film; everything portrait gets the iPhone one. */
 /** Named after their content, so a cached page never meets a film it cannot read. */
-const FILMS = { phone: "/hero/iphone-928c98dc.film", wide: "/hero/desktop-c27ffe1e.film" };
+const FILMS = { phone: "/hero/iphone-3b3d502d.film", wide: "/hero/desktop-63588318.film" };
 const WIDE = "(min-aspect-ratio: 1/1)";
 
 const ramp = (x: number, a: number, b: number) => {

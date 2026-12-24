@@ -8,6 +8,8 @@
  * and room move separately, told apart by a small outline of the hat. What the
  * hat uncovers exists in one of the two frames only; a tiny picture of the room
  * without the hat brings it to the light and steam of the moment shown.
+ * Later the hat tips and its inside turns against its outside, so those two
+ * move separately in the same way.
  * Built by render/scripts/pack.py.
  */
 
@@ -40,6 +42,9 @@ type Header = {
   /** Scale of the hat and room motion, in frame widths. */
   fs: number[];
   rs: number[];
+  /** First frame that shows the inside of the hat, and the scale of its motion for every gap from there. */
+  i0: number;
+  is: number[];
   /** Colours of the picture's top and bottom edge: r g b r g b for every frame. */
   e: number[];
 };
@@ -64,7 +69,7 @@ void main(){ uv = vec2(p.x, 1. - p.y); gl_Position = vec4(p * 2. - 1., 0., 1.); 
 const FRAG = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D aY, aC, aV, bY, bC, bV, flow, flowR, maskA, maskB, backA, backB;
-uniform vec2 size, grid, gridR; uniform float t, scale, scaleR, seed; uniform bool nv12, full, room, packed;
+uniform vec2 size, grid, gridR; uniform float t, scale, scaleR, seed; uniform bool nv12, full, room, inner, packed;
 in vec2 uv; out vec4 o;
 // Catmull-Rom in five taps: sliding a frame by part of a pixel with plain filtering blurs the felt.
 vec3 crisp(sampler2D Y, vec2 p){
@@ -98,14 +103,27 @@ float clear(sampler2D m, vec2 p){
   float a = max(texture(m, p).r, max(max(texture(m, p + e).r, texture(m, p - e).r), max(texture(m, p + vec2(e.x, -e.y)).r, texture(m, p + vec2(-e.x, e.y)).r)));
   return 1. - smoothstep(0., .05, a);
 }
+vec3 hatAt(vec2 pa, vec2 pb){
+  float ia = (1. - t) * within(pa), ib = t * within(pb);
+  return (rgb(aY, aC, aV, pa, true) * ia + rgb(bY, bC, bV, pb, true) * ib) / (ia + ib);
+}
 float hash(uvec2 v){ v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; v.x += v.y * 1664525u; return float((v.x ^ (v.x >> 16u)) & 65535u) / 65535.; }
 void main(){
-  vec3 c;
+  vec3 c = vec3(0.);
   if (t < .002) c = rgb(aY, aC, aV, uv, false);
   else {
     vec2 k = vec2(1., size.x / size.y), d = motion(flow, grid, uv) * scale * k, pa = uv - d * t, pb = uv + d * (1. - t);
-    float ia = (1. - t) * within(pa), ib = t * within(pb);
-    c = (rgb(aY, aC, aV, pa, true) * ia + rgb(bY, bC, bV, pb, true) * ib) / (ia + ib);
+    if (inner) {
+      // The outside always hides the inside, so where it lies decides; what it uncovers comes from the frame that shows it.
+      float lip = smoothstep(.35, .65, mix(texture(maskA, pa).r, texture(maskB, pb).r, t));
+      if (lip > 0.) c = hatAt(pa, pb);
+      if (lip < 1.) {
+        vec2 r = motion(flowR, grid, uv) * scaleR * k, qa = uv - r * t, qb = uv + r * (1. - t);
+        float wa = (1. - t) * within(qa) * (1.002 - smoothstep(.1, .4, texture(maskA, qa).r));
+        float wb = t * within(qb) * (1.002 - smoothstep(.1, .4, texture(maskB, qb).r));
+        c = mix((rgb(aY, aC, aV, qa, true) * wa + rgb(bY, bC, bV, qb, true) * wb) / (wa + wb), c, lip);
+      }
+    } else c = hatAt(pa, pb);
     if (room) {
       vec2 r = motion(flowR, gridR, uv) * scaleR * k, qa = uv - r * t, qb = uv + r * (1. - t);
       float hat = smoothstep(.02, .35, mix(texture(maskA, pa).r, texture(maskB, pb).r, t));
@@ -140,6 +158,8 @@ export class HeroFilm {
   private roomFlows!: Int8Array<ArrayBuffer>;
   private masks!: Uint8Array<ArrayBuffer>;
   private backs!: Uint8Array<ArrayBuffer>;
+  private innerFlows!: Int8Array<ArrayBuffer>;
+  private innerMasks!: Uint8Array<ArrayBuffer>;
   private pics = new Map<number, Picture>();
   private decoder?: Worker;
   private tickets = new Map<number, number>();
@@ -240,8 +260,14 @@ export class HeroFilm {
     }
     this.flows = new Int8Array(raw.buffer, 0, a);
     this.roomFlows = new Int8Array(raw.buffer, a, b - a);
+    const d = c + this.cell(h.room) * 3;
+    const e = d + h.gw * h.gh * 2 * h.is.length;
+    for (let i = d; i < e; i++) if ((i - d) % (h.gw * 2) > 1) raw[i] += raw[i - 2];
+    for (let i = e; i < raw.length; i++) if ((i - e) % h.mw) raw[i] += raw[i - 1];
     this.masks = raw.subarray(b, c);
-    this.backs = raw.subarray(c);
+    this.backs = raw.subarray(c, d);
+    this.innerFlows = new Int8Array(raw.buffer, d, e - d);
+    this.innerMasks = raw.subarray(e);
   }
 
   /** Where frame f starts in the outlines; three times that in the backgrounds. */
@@ -286,7 +312,7 @@ export class HeroFilm {
     const p = gl.getAttribLocation(prog, "p");
     gl.enableVertexAttribArray(p);
     gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ["size", "grid", "gridR", "t", "scale", "scaleR", "seed", "nv12", "full", "room", "packed"])
+    for (const n of ["size", "grid", "gridR", "t", "scale", "scaleR", "seed", "nv12", "full", "room", "inner", "packed"])
       this.loc[n] = gl.getUniformLocation(prog, n);
     ["aY", "aC", "aV", "bY", "bC", "bV", "flow", "flowR", "maskA", "maskB", "backA", "backB"].forEach((n, i) =>
       gl.uniform1i(gl.getUniformLocation(prog, n), i),
@@ -526,13 +552,16 @@ export class HeroFilm {
     const b = a === s0 ? s1 : s0;
     const h = this.head!;
     const room = i + 1 < h.room;
+    const j = i - h.i0;
+    const inner = j >= 0 && j < h.is.length;
     if (t > 0) {
       if (b.frame !== i + 1) this.upload(b, i + 1);
       if (this.flowFrame !== i) {
         const put = (k: number, src: ArrayBufferView, at: number, z = 1) => {
           gl.activeTexture(gl.TEXTURE6 + k);
           gl.bindTexture(gl.TEXTURE_2D, this.flowTex[k]);
-          if (k < 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8_SNORM, k ? h.rw : h.gw, k ? h.rh : h.gh, 0, gl.RG, gl.BYTE, src, at);
+          const set = k === 1 && room;
+          if (k < 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8_SNORM, set ? h.rw : h.gw, set ? h.rh : h.gh, 0, gl.RG, gl.BYTE, src, at);
           else if (k > 3) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, h.mw * z, h.mh * z, 0, gl.RGB, gl.UNSIGNED_BYTE, src, at);
           else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, h.mw * z, h.mh * z, 0, gl.RED, gl.UNSIGNED_BYTE, src, at);
         };
@@ -544,6 +573,10 @@ export class HeroFilm {
             put(2 + k, this.masks, this.cell(i + k), z);
             put(4 + k, this.backs, this.cell(i + k) * 3, z);
           }
+        }
+        if (inner) {
+          put(1, this.innerFlows, j * h.gw * h.gh * 2);
+          for (const k of [0, 1]) put(2 + k, this.innerMasks, (j + k) * h.mw * h.mh);
         }
         this.flowFrame = i;
       }
@@ -562,8 +595,9 @@ export class HeroFilm {
     });
     gl.uniform1f(this.loc.t, t);
     gl.uniform1f(this.loc.scale, h.fs[i]);
-    gl.uniform1f(this.loc.scaleR, h.rs[i] ?? 0);
+    gl.uniform1f(this.loc.scaleR, (inner ? h.is[j] : h.rs[i]) ?? 0);
     gl.uniform1i(this.loc.room, room ? 1 : 0);
+    gl.uniform1i(this.loc.inner, inner ? 1 : 0);
     gl.uniform1f(this.loc.seed, Math.floor(x * 12) % 1024);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.drawn = sig;

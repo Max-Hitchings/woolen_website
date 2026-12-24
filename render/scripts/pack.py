@@ -24,7 +24,7 @@ def yuv(a):
     if size and im.size != size: im = im.resize(size, Image.LANCZOS)
     return x264enc.to_yuv(np.asarray(im, 'f4') / 255)
 def side_data(d, us, fl):
-    """hat motion, set motion, hat outlines and tiny backgrounds → (deflated bytes, header fields, sizes in kB)"""
+    """hat motion, set motion, hat outlines and tiny backgrounds, then motion and place of the inside of the hat → (deflated bytes, header fields, sizes in kB)"""
     n = len(us); gw, gh = motion.GRID[fmt]; rw, rh = motion.ROOM[fmt]
     # Side data: hat motion for every frame; set motion, hat outlines and a tiny background without the hat while the room is there. Delta-coded along rows and deflated.
     nr = 0
@@ -38,11 +38,13 @@ def side_data(d, us, fl):
         for k in (i - 1, i + 1):
             if 0 <= k < nr: keep |= np.asarray(Image.fromarray(ring[k]).resize(keep.shape[::-1], Image.NEAREST))
         b[~keep] = 0; bk.append(b)
-    dl = lambda a, ax: np.diff(a.astype(np.int16), axis=ax, prepend=0).astype(np.uint8).tobytes(); z = zlib.compressobj(9, zlib.DEFLATED, -15); side = z.compress(dl(hat, 2) + dl(room, 2) + b''.join(dl(m, 1) for m in mk) + b''.join(dl(b, 1) for b in bk)) + z.flush()
-    return side, dict(gw=gw, gh=gh, rw=rw, rh=rh, mw=mw, mh=mh, fine=fine, scale=mk[0].shape[1] // mw, room=nr, side=len(side), fs=fs_, rs=rs), (len(zlib.compress(dl(hat, 2), 9)) / 1e3, len(zlib.compress(b''.join(dl(b, 1) for b in bk), 9)) / 1e3)
+    # While the inside shows: its own motion, and where each frame shows the outside instead (one more frame than there are gaps).
+    gaps = [i for i, f in enumerate(fl) if len(f) > 2 and f[2] is not None]; i0, i1 = gaps[0], gaps[-1] + 1; assert gaps == list(range(i0, i1)) and i0 >= nr - 1; ins, is_ = q8(np.stack([fl[i][2] for i in gaps])); lay = [(motion.layers(fmt, us[i], mw, mh) * 255).round().astype(np.uint8) for i in range(i0, i1 + 1)]
+    dl = lambda a, ax: np.diff(a.astype(np.int16), axis=ax, prepend=0).astype(np.uint8).tobytes(); z = zlib.compressobj(9, zlib.DEFLATED, -15); side = z.compress(dl(hat, 2) + dl(room, 2) + b''.join(dl(m, 1) for m in mk) + b''.join(dl(b, 1) for b in bk) + dl(ins, 2) + b''.join(dl(m, 1) for m in lay)) + z.flush()
+    print('inside of the hat: frames %d to %d, %.0f kB' % (i0, i1, len(zlib.compress(dl(ins, 2) + b''.join(dl(m, 1) for m in lay), 9)) / 1e3)); return side, dict(gw=gw, gh=gh, rw=rw, rh=rh, mw=mw, mh=mh, fine=fine, scale=mk[0].shape[1] // mw, room=nr, side=len(side), fs=fs_, rs=rs, i0=i0, **{'is': is_}), (len(zlib.compress(dl(hat, 2), 9)) / 1e3, len(zlib.compress(b''.join(dl(b, 1) for b in bk), 9)) / 1e3)
 def flows(d, us, ex):
     gw, gh = motion.GRID[fmt]; key = zlib.crc32(us.tobytes() + open('motion.py', 'rb').read() + open('choreo.py', 'rb').read()); cf = d + '/flow_%08x.npy' % key      # the slow part, so keep it
-    if not os.path.exists(cf): np.save(cf, np.array(list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(len(us) - 1)], chunksize=4)) + [(np.zeros((gh, gw, 2)), None)], dtype=object), allow_pickle=True)
+    if not os.path.exists(cf): np.save(cf, np.array(list(ex.map(one, [(fmt, us[i], us[i + 1]) for i in range(len(us) - 1)], chunksize=4)) + [(np.zeros((gh, gw, 2)), None, None)], dtype=object), allow_pickle=True)
     return np.load(cf, allow_pickle=True)
 def edges(film, d):
     """Refresh the edge colours of an existing film without encoding it again."""
