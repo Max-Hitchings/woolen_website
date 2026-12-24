@@ -44,15 +44,16 @@ type Header = {
   e: number[];
 };
 
-type Picture = {
-  buf: Uint8Array<ArrayBuffer>;
-  nv12: boolean;
-  full: boolean;
-  planes: PlaneLayout[];
-};
+/** A decoded frame: its raw planes or, where a phone will not give those up, a finished picture. */
+type Picture =
+  | { buf: Uint8Array<ArrayBuffer>; nv12: boolean; full: boolean; planes: PlaneLayout[] }
+  | { bmp: ImageBitmap };
 
 const BEHIND = 10;
 const AHEAD = 15;
+/** Finished pictures take almost three times the memory, so fewer are kept. */
+const BEHIND_BMP = 4;
+const AHEAD_BMP = 9;
 /** Frames per second the playhead may travel, so a hard flick still reads as one move. */
 const MAX_SPEED = 110;
 
@@ -63,18 +64,20 @@ void main(){ uv = vec2(p.x, 1. - p.y); gl_Position = vec4(p * 2. - 1., 0., 1.); 
 const FRAG = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D aY, aC, aV, bY, bC, bV, flow, flowR, maskA, maskB, backA, backB;
-uniform vec2 size, grid, gridR; uniform float t, scale, scaleR, seed; uniform bool nv12, full, room;
+uniform vec2 size, grid, gridR; uniform float t, scale, scaleR, seed; uniform bool nv12, full, room, packed;
 in vec2 uv; out vec4 o;
 // Catmull-Rom in five taps: sliding a frame by part of a pixel with plain filtering blurs the felt.
-float crisp(sampler2D Y, vec2 p){
+vec3 crisp(sampler2D Y, vec2 p){
   vec2 q = p * size, c = floor(q - .5) + .5, f = q - c;
   vec2 w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f);
   vec2 w = w1 + w2, m = (c + w2 / w) / size, l = (c - 1.) / size, h = (c + 2.) / size;
   vec4 k = vec4(w.x * w0.y, w0.x * w.y, w3.x * w.y, w.x * w3.y); float z = w.x * w.y;
-  return (texture(Y, m).r * z + dot(k, vec4(texture(Y, vec2(m.x, l.y)).r, texture(Y, vec2(l.x, m.y)).r, texture(Y, vec2(h.x, m.y)).r, texture(Y, vec2(m.x, h.y)).r))) / (z + k.x + k.y + k.z + k.w);
+  return (texture(Y, m).rgb * z + texture(Y, vec2(m.x, l.y)).rgb * k.x + texture(Y, vec2(l.x, m.y)).rgb * k.y + texture(Y, vec2(h.x, m.y)).rgb * k.z + texture(Y, vec2(m.x, h.y)).rgb * k.w) / (z + k.x + k.y + k.z + k.w);
 }
 vec3 rgb(sampler2D Y, sampler2D C, sampler2D V, vec2 p, bool sharp){
-  float y = sharp ? crisp(Y, p) : texture(Y, p).r;
+  vec3 s = sharp ? crisp(Y, p) : texture(Y, p).rgb;
+  if (packed) return s;
+  float y = s.r;
   vec2 c = nv12 ? texture(C, p).rg : vec2(texture(C, p).r, texture(V, p).r);
   if (!full) { y = (y - .0627451) * 1.1643836; c = (c - .5019608) * 1.1383929; } else c -= .5019608;
   return vec3(y + 1.5748 * c.y, y - .1873 * c.x - .4681 * c.y, y + 1.8556 * c.x);
@@ -153,6 +156,8 @@ export class HeroFilm {
   private flowTex: WebGLTexture[] = [];
   private flowFrame = -1;
   private failures = 0;
+  /** Frames arrive as finished pictures (Android). */
+  private asPictures = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -281,7 +286,7 @@ export class HeroFilm {
     const p = gl.getAttribLocation(prog, "p");
     gl.enableVertexAttribArray(p);
     gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ["size", "grid", "gridR", "t", "scale", "scaleR", "seed", "nv12", "full", "room"])
+    for (const n of ["size", "grid", "gridR", "t", "scale", "scaleR", "seed", "nv12", "full", "room", "packed"])
       this.loc[n] = gl.getUniformLocation(prog, n);
     ["aY", "aC", "aV", "bY", "bC", "bV", "flow", "flowR", "maskA", "maskB", "backA", "backB"].forEach((n, i) =>
       gl.uniform1i(gl.getUniformLocation(prog, n), i),
@@ -389,12 +394,13 @@ export class HeroFilm {
     const n = this.head!.s.length;
     const dir = this.target >= this.x ? 1 : -1;
     const c = Math.floor(at);
-    const lo = Math.max(0, c - (dir > 0 ? BEHIND : AHEAD));
-    const hi = Math.min(n - 1, c + (dir > 0 ? AHEAD : BEHIND) + 1);
+    const [behind, ahead] = this.asPictures ? [BEHIND_BMP, AHEAD_BMP] : [BEHIND, AHEAD];
+    const lo = Math.max(0, c - (dir > 0 ? behind : ahead));
+    const hi = Math.min(n - 1, c + (dir > 0 ? ahead : behind) + 1);
     for (const [i, p] of this.pics)
       if (i < lo - 2 || i > hi + 2) {
         this.pics.delete(i);
-        this.tell({ type: "recycle", buf: p.buf }, [p.buf.buffer]);
+        this.release(p);
       }
     // A decoder that sits on its last frames needs a nudge.
     if (this.tickets.size && performance.now() - this.lastOut > 250) {
@@ -410,8 +416,8 @@ export class HeroFilm {
     };
     add(c);
     add(c + 1);
-    for (let k = 1; k <= AHEAD + 1; k++) add(dir > 0 ? c + 1 + k : c - k);
-    for (let k = 1; k <= BEHIND; k++) add(dir > 0 ? c - k : c + 1 + k);
+    for (let k = 1; k <= ahead + 1; k++) add(dir > 0 ? c + 1 + k : c - k);
+    for (let k = 1; k <= behind; k++) add(dir > 0 ? c - k : c + 1 + k);
     if (!wanted.length) return;
     const w = wanted[0];
     const key = w - (w % gop);
@@ -456,9 +462,15 @@ export class HeroFilm {
     if (m.type === "skip") return;
     const c = this.x < 0 ? this.target : this.x;
     if (i === undefined || this.pics.has(i) || Math.abs(i - c) > AHEAD + 8)
-      return this.tell({ type: "recycle", buf: m.buf }, [m.buf.buffer]);
+      return this.release(m);
     this.failures = 0;
+    if ("bmp" in m) this.asPictures = true;
     this.pics.set(i, m);
+  }
+
+  private release(p: Picture) {
+    if ("bmp" in p) p.bmp.close();
+    else this.tell({ type: "recycle", buf: p.buf }, [p.buf.buffer]);
   }
 
   private fail(why: string) {
@@ -471,6 +483,14 @@ export class HeroFilm {
     const gl = this.gl!;
     const { w, h } = this.head!;
     const p = this.pics.get(i)!;
+    gl.uniform1i(this.loc.packed, "bmp" in p ? 1 : 0);
+    slot.frame = i;
+    if ("bmp" in p) {
+      gl.activeTexture(gl.TEXTURE12);
+      gl.bindTexture(gl.TEXTURE_2D, slot.tex[0]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, p.bmp);
+      return;
+    }
     const put = (k: number, plane: number, cw: number, ch: number, rg: boolean) => {
       const { offset, stride } = p.planes[plane];
       gl.activeTexture(gl.TEXTURE12);
@@ -484,7 +504,6 @@ export class HeroFilm {
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
     gl.uniform1i(this.loc.nv12, p.nv12 ? 1 : 0);
     gl.uniform1i(this.loc.full, p.full ? 1 : 0);
-    slot.frame = i;
   }
 
   private draw(x: number) {
@@ -553,6 +572,7 @@ export class HeroFilm {
 
   /** Free decoded pictures while the hero is off screen. */
   rest() {
+    for (const p of this.pics.values()) if ("bmp" in p) p.bmp.close();
     this.pics.clear();
   }
 

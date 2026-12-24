@@ -10,6 +10,7 @@ export type ToDecoder =
 
 export type FromDecoder =
   | { type: "frame"; id: number; buf: Uint8Array<ArrayBuffer>; planes: PlaneLayout[]; nv12: boolean; full: boolean }
+  | { type: "picture"; id: number; bmp: ImageBitmap }
   | { type: "skip"; id: number }
   | { type: "error"; message: string; fatal?: boolean };
 
@@ -21,16 +22,39 @@ let decoder: VideoDecoder | undefined;
 const unwanted = new Set<number>();
 const pool: Uint8Array<ArrayBuffer>[] = [];
 
+let canvas: OffscreenCanvas | undefined;
+let copies = true;
+
+/**
+ * Android hands out frames that only point into the video hardware: they cannot
+ * be copied, and may be drawn just once and in order. So draw each on arrival.
+ */
+function draw(f: VideoFrame): ImageBitmap {
+  canvas ??= new OffscreenCanvas(config.codedWidth!, config.codedHeight!);
+  const ctx = canvas.getContext("2d", { alpha: false })!;
+  ctx.drawImage(f, 0, 0, canvas.width, canvas.height);
+  return canvas.transferToImageBitmap();
+}
+
 async function output(f: VideoFrame) {
   const id = Math.round(f.timestamp / 1000);
   try {
     if (unwanted.delete(id)) return post({ type: "skip", id });
-    if (f.format !== "NV12" && f.format !== "I420")
-      return post({ type: "error", message: `format ${f.format}`, fatal: true });
+    if (!copies || (f.format !== "NV12" && f.format !== "I420")) {
+      const bmp = draw(f);
+      return post({ type: "picture", id, bmp }, [bmp]);
+    }
     const size = f.allocationSize();
     let buf = pool.pop();
     if (!buf || buf.length !== size) buf = new Uint8Array(size);
-    const planes = await f.copyTo(buf);
+    let planes: PlaneLayout[];
+    try {
+      planes = await f.copyTo(buf);
+    } catch {
+      copies = false;
+      const bmp = draw(f);
+      return post({ type: "picture", id, bmp }, [bmp]);
+    }
     post({ type: "frame", id, buf, planes, nv12: f.format === "NV12", full: !!f.colorSpace.fullRange }, [buf.buffer]);
   } catch (e) {
     post({ type: "error", message: (e as Error).message });

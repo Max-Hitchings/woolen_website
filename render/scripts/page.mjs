@@ -5,7 +5,7 @@
 //   node page.mjs record <WxH@dpr> <out dir> <frames> [scale]     even steps as 0000.png… for movie.swift
 //   node page.mjs eval   <WxH@dpr> <u> <js>
 //   node page.mjs load   <WxH@dpr> <out dir> [early]              throttled 4G filmstrip (early: scroll before it has loaded)
-// Env: URL (default http://localhost:3000/), REDUCED=1, FILM=path plays that .film instead of the site's own
+// Env: URL (default http://localhost:3000/), REDUCED=1, FILM=path plays that .film instead of the site's own, OPAQUE=1 behaves like Android: decoded frames cannot be copied
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -36,6 +36,7 @@ async function launch() {
     if (phone) await s("Emulation.setTouchEmulationEnabled", { enabled: true });
     if (process.env.REDUCED) await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     if (process.env.FILM) { const body = fs.readFileSync(process.env.FILM).toString("base64"); subs.push((m) => { if (m.sessionId === sessionId && m.method === "Fetch.requestPaused") s("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 200, body }); }); await s("Fetch.enable", { patterns: [{ urlPattern: "*.film" }] }); }
+    if (process.env.OPAQUE) { let n = 0; subs.push(async (m) => { if (m.sessionId !== sessionId || m.method !== "Fetch.requestPaused") return; const id = m.params.requestId, r = await s("Fetch.getResponseBody", { requestId: id }), t = Buffer.from(r.body, r.base64Encoded ? "base64" : "utf8").toString(), hit = t.includes("copyTo") && !t.includes("getContext(\"webgl2\""); if (hit) console.log("opaque frames forced in", m.params.request.url.split("/").pop(), ++n); await s("Fetch.fulfillRequest", { requestId: id, responseCode: 200, responseHeaders: m.params.responseHeaders.filter((h) => !/content-(encoding|length)/i.test(h.name)), body: Buffer.from((hit ? "Object.defineProperty(VideoFrame.prototype,'format',{get:()=>null});VideoFrame.prototype.copyTo=()=>Promise.reject(new Error('opaque'));" : "") + t).toString("base64") }); }); await s("Fetch.enable", { patterns: [{ urlPattern: "*.js*", requestStage: "Response" }] }); }
     const ev = async (x) => { const r = await s("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
     const shot = async (scale = 1, q) => Buffer.from((await s("Page.captureScreenshot", { format: q ? "jpeg" : "png", quality: q, clip: { x: 0, y: await ev("scrollY"), width: w, height: h, scale }, optimizeForSpeed: true })).data, "base64");
     const open = async (film = true) => { await s("Page.navigate", { url: URL_ }); for (let k = 0; k < 400; k++) { await sleep(100); if (await ev(film ? "+(document.querySelector('.hero-track canvas')?.style.opacity||0)===1 || !!document.querySelector('.hero-track[data-still]')" : "document.readyState==='complete'")) return; } throw new Error("film never came up"); };

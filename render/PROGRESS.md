@@ -47,3 +47,4 @@
 - Final iPhone set: `us_mf4.npy` (179 frames), passes in `work/fm4`, graded in `work/cfm4`.
 - Final desktop set: `us_df4.npy` (141 frames), passes in `work/fd4`, graded in `work/cfd4`, film `public/hero/desktop-c27ffe1e.film`. Shown to the user before going live.
 - The motion map follows the outer stitch line (`SEAM` in `motion.py`); before, the line doubled between frames (up to 17 px off, now under 1). Both films got the new map with `pack.py ... refresh`, which leaves the pictures untouched.
+- 24 Dec: a Galaxy S23 Ultra showed only the still. Android's decoder gives frames that cannot be copied, so the worker now draws each once on arrival and sends an ImageBitmap instead. `OPAQUE=1 node page.mjs ...` simulates this in desktop Chrome; it reproduced the fault on the old build. Not yet confirmed on a real Android phone.
