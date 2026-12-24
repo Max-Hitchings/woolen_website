@@ -8,7 +8,7 @@ const ALT =
 
 /** Captions are timed in shot time (0..1), so they always match what is on screen. */
 const CAPTIONS = [
-  { from: 0.3, to: 0.43, text: "100% merino wool felt, five millimetres thick." },
+  { from: 0.3, to: 0.43, text: "100% merino wool, five millimetres thick." },
   { from: 0.47, to: 0.62, text: "The brim is folded under and stitched all the way round." },
   { from: 0.9, to: 2, text: "Embroidered in thread matched to the wool." },
 ];
