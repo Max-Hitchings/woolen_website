@@ -22,7 +22,7 @@ The near-term objective is to ship a credible pre-launch brand experience with s
 - `docs/context/` - canonical live project context for all agents
 
 ## Constraints
-- Mobile-first responsive design
+- Prioritise the phone view over desktop. Most care goes into how the site looks and feels on a phone, and it must look excellent there. Desktop is still very important: it should feel polished and considered, never an afterthought. Check both for every visual change; when they conflict, phone wins.
 - Premium, restrained visual language
 - Minimal code and focused edits
 - Performance-sensitive implementation
