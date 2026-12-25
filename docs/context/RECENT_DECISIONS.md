@@ -9,6 +9,10 @@
 - Why: Max found them easy to scroll past, and wants the figures to rise as the reader scrolls, quickly. Two screens turned out too long.
 - Follow-up: Keep the snap stop there. This replaces the 2.7-screen scroll map from pull request 7.
 
+- Change: The closing form stays pinned for 0.7 screens more of scroll once the hat has landed.
+- Why: Max wanted the last screen to hold a bit longer.
+- Follow-up: Keep `HOLD` in `closing.tsx` and the height in `opening.module.css` in step.
+
 - Change: Removed the seam that ran down the page, the waitlist bar and the framed photo; one header, footer, form, join dialog and grid now serve every page.
 - Why: The seam forced uneven margins and empty stretches. The strip and the brim photo keep the actual-size idea.
 - Follow-up: New sections use the variables in `app/globals.css` and start on its edges.

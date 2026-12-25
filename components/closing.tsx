@@ -9,6 +9,8 @@ import s from "./opening.module.css";
 
 /** The frame of the opening where the hat hangs in the studio, before it has moved on. */
 const AWAY = { phone: 40, wide: 32 };
+/** Of the pinned scroll, 1 part plays the shot and this much more holds the form. Matches the height in the CSS. */
+const HOLD = 0.7;
 /** Where the hat sits in the picture on the bench: crown and brim, 0 top to 1 bottom. */
 const HAT = [0.31, 0.566];
 
@@ -58,7 +60,7 @@ export default function Closing() {
       const late = (now - last) / 1000;
       const dt = clamp(late, 0, 0.034);
       last = now;
-      const p = clamp((y - top) / travel);
+      const p = clamp((y - top) / (travel / (1 + HOLD)));
       const full = away();
       let busy = false;
       let light = false;

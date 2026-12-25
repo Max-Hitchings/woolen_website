@@ -287,7 +287,8 @@
 /* The closing shot */
 .closing {
   position: relative;
-  height: calc(100lvh + 100svh);
+  /* One screen plays the shot, the rest holds the form (HOLD in closing.tsx). */
+  height: calc(100lvh + 170svh);
   background: var(--cream);
 }
 
