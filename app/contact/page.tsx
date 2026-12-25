@@ -11,7 +11,7 @@ export default function ContactPage() {
   return (
     <ContentPageShell
       title="Get in touch"
-      subtitle="Whether you have a question about our products, your waitlist position, or anything else, we are happy to help."
+      subtitle="A question about the hat, the waitlist, or anything else. We are happy to help."
       showWaitlist={false}
     >
       <ContentSection title="Email">

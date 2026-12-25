@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import ContentPageShell, { ContentSection } from "@/components/content-page-shell";
 
 export const metadata: Metadata = {
@@ -43,6 +44,13 @@ export default function OurStoryPage() {
           moving to the next. Our roadmap is guided by the same principle: every addition to the range must meet the same
           material and design standard. We will expand thoughtfully, not quickly.
         </p>
+        <Image
+          src="/home/founders.webp"
+          width={1080}
+          height={864}
+          sizes="(min-width: 760px) 40vw, 100vw"
+          alt="Max and Jack smiling in front of a wall of postcards"
+        />
       </ContentSection>
     </ContentPageShell>
   );

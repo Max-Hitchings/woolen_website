@@ -152,6 +152,8 @@ export class FilmPlayer {
   private nearFeed?: Feed;
   private asPictures = false;
   private fade = 0;
+  /** Parts whose sharp film will never come. */
+  private dull = [false, false];
   private drawn = "";
   private across: number;
   private slow = 0;
@@ -173,7 +175,7 @@ export class FilmPlayer {
     this.parts = until > format.last[0] ? 2 : 1;
     this.across = format.across;
     this.quick = quickReels(format).slice(0, this.parts);
-    this.quick[0].done.catch((e) => this.fail((e as Error).message));
+    for (const reel of this.quick) reel.done.catch((e) => this.fail((e as Error).message));
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onRestored);
   }
@@ -181,7 +183,10 @@ export class FilmPlayer {
   /** Start on the sharp film of one part. */
   sharpen(part: number) {
     this.sharp[part] ??= Reel.of(this.format.sharp[part]);
-    return this.sharp[part].done;
+    return this.sharp[part].done.catch((e) => {
+      this.dull[part] = true;
+      throw e;
+    });
   }
 
   get ready() {
@@ -288,8 +293,8 @@ export class FilmPlayer {
       }
     };
     if (packed) {
-      into(0, small ? gl.RGB565 : gl.RGBA8, w, h);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, small ? gl.RGB : gl.RGBA, gl.UNSIGNED_BYTE, pic.bmp);
+      into(0, gl.RGBA8, w, h);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pic.bmp);
     } else {
       const put = (k: number, cw: number, ch: number, rg: boolean) => {
         const { offset, stride } = pic.planes[k];
@@ -341,7 +346,7 @@ export class FilmPlayer {
     return {
       top: c.slice(0, 3).map((v) => Math.min(v * gain, 255)),
       end: c.slice(3).map((v) => Math.min(v * gain, 255)),
-      light: c[1] + c[4] > 250,
+      light: c[1] > 125,
     };
   }
 
@@ -394,7 +399,7 @@ export class FilmPlayer {
       this.rest();
       this.nearReel = reel;
     }
-    if (!reel?.head || !reel.motion) return;
+    if (!reel?.head || !reel.motion || this.dull[spot.part]) return;
     const count = reel.head.s.length;
     const c = reel.at(spot.x).i;
     const [behind, ahead] = this.asPictures ? [BEHIND_BMP, AHEAD_BMP] : [BEHIND, AHEAD];
@@ -415,7 +420,10 @@ export class FilmPlayer {
         if ("bmp" in pic) this.asPictures = true;
         this.near.set(i, pic);
       },
-      () => this.rest(),
+      () => {
+        this.dull[spot.part] = true;
+        this.rest();
+      },
     ));
     feed.nudge();
     if (feed.busy > 8) return;
@@ -481,7 +489,7 @@ export class FilmPlayer {
    * `from` where to begin when nothing has been shown yet. Returns true while
    * there is more to do.
    */
-  tick(target: number, dt: number, cap: number, from: number) {
+  tick(target: number, dt: number, cap: number, from: number, late = dt) {
     if (this.gone) return false;
     if (!this.gl) {
       if (this.canvas.getContext("webgl2")?.isContextLost()) return true;
@@ -516,17 +524,17 @@ export class FilmPlayer {
       this.resized = false;
     }
     const moving = next !== before;
-    this.pace(dt, moving);
+    this.pace(late, moving);
     const sharp = this.sharpAt(next);
     this.fade = sharp ? Math.min(this.fade + dt / FADE, 1) : 0;
     this.draw(next, sharp);
-    return moving || next !== target || this.fade < 1 || this.uploads.length > 0 || this.feeds.some(Boolean);
+    return moving || next !== target || (this.fade < 1 && !this.dull[this.find(next).part]) || this.uploads.length > 0 || this.feeds.some(Boolean);
   }
 
   /** Where refreshes keep coming late, draw fewer pixels. */
   private pace(dt: number, moving: boolean) {
     if (!moving) return;
-    this.slow = Math.max(0, this.slow + (dt > 0.024 ? 1 : -1));
+    this.slow = Math.max(0, this.slow + (dt > 0.036 ? 1 : -1));
     if (this.slow < 24 || this.across < this.format.across * 0.6) return;
     this.slow = 0;
     this.across *= 0.75;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import ContentPageShell, { ContentSection, Figures } from "@/components/content-page-shell";
 
 export const metadata: Metadata = {
@@ -36,6 +37,13 @@ export default function OurMaterialsPage() {
           pressure. The result is a dense material that holds its shape and maintains its structure through repeated use.
           The brim is then folded under and stitched once, all the way round.
         </p>
+        <Image
+          src="/home/brim.webp"
+          width={2000}
+          height={1125}
+          sizes="(min-width: 760px) 40vw, 100vw"
+          alt="The front of the hat, close up, with the woolen wordmark and the stitched brim"
+        />
         <p>
           The density of the felt is calibrated to balance insulation with breathability. Too thin and it fails to
           protect. Too thick and it becomes uncomfortable. We tested extensively to arrive at the right weight for

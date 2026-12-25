@@ -52,6 +52,17 @@
   opacity: 1;
 }
 
+.film .fine {
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.film .fine[data-on] {
+  opacity: 1;
+  transition: opacity 0.5s;
+}
+
 .still {
   display: none;
 }
@@ -118,7 +129,7 @@
   position: relative;
   opacity: 0;
   transform: translateY(10px);
-  transition: opacity 0.16s ease-out, transform 0s 0.16s;
+  transition: opacity 0.16s ease-out, transform 0s 0.16s, visibility 0s 0.16s;
 }
 
 .intro[data-on] > div:last-child,
@@ -150,6 +161,10 @@
   .heat[data-on] > .floor {
     opacity: 1 !important;
   }
+
+  .heat {
+    color: var(--off-white);
+  }
 }
 
 .still .floor {
@@ -174,11 +189,20 @@
   margin-top: 24px;
 }
 
+/* Out of sight, the button is out of reach of the keyboard too. */
+.intro > div:last-child {
+  visibility: hidden;
+}
+
+.intro[data-on] > div:last-child {
+  visibility: visible;
+}
+
 .intro[data-on] .cta {
   pointer-events: auto;
 }
 
-.cta.cta > * {
+.cta.cta > button {
   background: var(--off-white);
   color: var(--charcoal);
 }
@@ -205,12 +229,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
+  min-height: 64px;
   border-top: 1px solid rgb(212 197 180 / 0.3);
 }
 
 .heat dl div:last-child {
   color: var(--sand);
+}
+
+/* The air at the head is the point, so it is the larger figure. */
+@media (max-aspect-ratio: 1/1) {
+  .heat dl div:first-child {
+    min-height: 92px;
+  }
+
+  .heat dl div:first-child dd {
+    font-size: 72px;
+  }
+
+  @media (max-height: 700px) {
+    .heat dl div:first-child {
+      min-height: 72px;
+    }
+
+    .heat dl div:first-child dd {
+      font-size: 52px;
+    }
+  }
 }
 
 .heat dt {
@@ -288,7 +333,6 @@
 .join h2 {
   font: var(--t-hero);
   letter-spacing: -0.015em;
-  white-space: nowrap;
 }
 
 .join h2 + p {
@@ -352,6 +396,13 @@
     background: linear-gradient(to right, rgb(26 17 12 / 0.78), rgb(26 17 12 / 0.4) 38%, transparent 62%);
   }
 
+  /* The end of the shot runs down into the footer. */
+  .closing .floor {
+    background:
+      linear-gradient(to top, var(--night), transparent 24svh),
+      linear-gradient(to right, rgb(26 17 12 / 0.78), rgb(26 17 12 / 0.4) 38%, transparent 62%);
+  }
+
   /* The room itself is the diagram: a line at the brim, a line at the bench. */
   .copy > .heat {
     height: 100lvh;
@@ -381,6 +432,7 @@
     gap: 20px;
     width: calc(var(--reach) - var(--edge) - 28px);
     height: 0;
+    min-height: 0;
     border-top: 0;
     border-bottom: 1px solid rgb(212 197 180 / 0.55);
   }
@@ -467,7 +519,7 @@
   background: var(--night);
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (scripting: none) {
   .stage {
     position: relative;
   }
@@ -484,6 +536,16 @@
 
   .closing {
     height: auto;
+  }
+
+  .closing > .stage {
+    background: var(--night);
+  }
+
+  .closing .join > div {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
   }
 
   .stage * {

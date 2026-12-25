@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { openModal } from "@/lib/open-modal";
+import { useJoined } from "@/lib/use-waitlist";
 import HomeWaitlistForm from "./home-waitlist-form";
 import s from "./site.module.css";
 
@@ -18,6 +19,7 @@ export function openJoinDialog() {
 /** The waitlist form in a native dialog. Mounted once, in the root layout. */
 export default function JoinDialog() {
   const box = useRef<HTMLDialogElement>(null);
+  const joined = useJoined();
 
   return (
     <dialog
@@ -28,8 +30,8 @@ export default function JoinDialog() {
       onClick={(e) => e.target === box.current && box.current.close()}
     >
       <div>
-        <h2 id="join-title">Join the waitlist</h2>
-        <p>The Sauna Hat, £45.</p>
+        <h2 id="join-title">{joined ? "You’re on the list." : "Join the waitlist"}</h2>
+        {!joined && <p>The Sauna Hat, £45.</p>}
         <HomeWaitlistForm id="join-email" inline={false} />
         <button type="button" className={s.close} aria-label="Close" onClick={() => box.current!.close()} />
       </div>

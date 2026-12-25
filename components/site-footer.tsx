@@ -23,7 +23,8 @@ export default function SiteFooter({ source = false }: { source?: boolean }) {
     <footer className={s.footer}>
       <div className={s.brand}>
         <span className={s.wordmark}>woolen</span>
-        <p>Made for modern rituals.</p>
+        {/* The homepage has just ended on this line. */}
+        {!source && <p>Made for modern rituals.</p>}
       </div>
       {COLUMNS.map((links) => (
         <ul key={links[0].label}>

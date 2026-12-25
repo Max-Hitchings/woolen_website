@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import ContentPageShell, { ContentSection, Figures } from "@/components/content-page-shell";
 import Source from "@/components/source";
 
@@ -36,6 +37,13 @@ export default function TheSciencePage() {
           is the same principle that makes wool effective in cold weather — except in a sauna, it works in reverse,
           keeping excess heat out.
         </p>
+        <Image
+          src="/home/inside-cut.webp"
+          width={1160}
+          height={1025}
+          sizes="(min-width: 760px) 40vw, 100vw"
+          alt="The hat tipped up to show the inside"
+        />
         <p>
           Wool also absorbs up to 30% of its weight in moisture without feeling wet. In a sauna environment, this means it
           wicks sweat from your scalp while maintaining its insulating structure. Synthetic materials collapse or become

@@ -77,6 +77,7 @@
   --bg: transparent;
 }
 
+:global(html[data-closing-out]) .header.header,
 .header[data-foot] {
   --bg: var(--night);
   --fg: var(--off-white);
@@ -177,6 +178,17 @@
   .header nav {
     display: flex;
     gap: 32px;
+  }
+
+  .header nav {
+    transition: transform 0.25s;
+  }
+
+  /* The links take the place of a button that has stepped aside. */
+  .header[data-joined] nav,
+  :global(html:not([data-closing="light"])) .header[data-form] nav,
+  :global(html[data-intro]) .header nav {
+    transform: translateX(177px);
   }
 
   .header nav a {
@@ -361,6 +373,12 @@
 }
 
 /* Supporting pages */
+.section img {
+  width: 100%;
+  height: auto;
+  margin-top: 28px;
+}
+
 .page {
   padding-top: 60px;
   font: var(--t-body);
@@ -595,6 +613,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .header nav,
   .header .join {
     transition: none;
   }

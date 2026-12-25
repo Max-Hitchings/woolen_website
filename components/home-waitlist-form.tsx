@@ -13,7 +13,7 @@ type Props = {
 
 /** The one waitlist form: in the product section, at the end of every page and in the join dialog. */
 export default function HomeWaitlistForm({ id, tone = "light", inline = true }: Props) {
-  const { status, message, join, reject } = useWaitlist();
+  const { status, message, join, reject, clear } = useWaitlist();
   const joined = useJoined();
   const input = useRef<HTMLInputElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
@@ -38,7 +38,7 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
     <div className={s.form} data-tone={tone} data-waitlist-form={inline ? "" : undefined}>
       {joined ? (
         <p ref={done} className={s.done} role="status" tabIndex={-1}>
-          You’re on the list. We’ll email you when we launch.
+          {inline && "You’re on the list. "}We’ll email you when we launch.
         </p>
       ) : (
         <form onSubmit={handleSubmit} noValidate>
@@ -49,6 +49,7 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
               id={id}
               type="email"
               autoComplete="email"
+              onChange={failed ? clear : undefined}
               placeholder="name@example.com"
               aria-invalid={failed || undefined}
               aria-describedby={`${id}-note`}

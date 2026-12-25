@@ -79,7 +79,7 @@ body {
 @media (min-aspect-ratio: 1/1) {
   .hero-track {
     --step: 100svh;
-    --hold: 60svh;
+    --hold: 110svh;
   }
 }
 
@@ -93,7 +93,7 @@ body {
   background: var(--cream);
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (scripting: none) {
   .hero-track {
     height: auto;
   }

@@ -6,6 +6,7 @@ import { FilmPlayer, readAhead } from "@/lib/film-player";
 import { dress, gather, type Stage } from "@/lib/opening";
 import { clamp, ease, lerp, onScroll, put } from "@/lib/scroll";
 import { Strips } from "@/lib/strips";
+import { useJoined } from "@/lib/use-waitlist";
 import JoinButton from "./join-button";
 import s from "./opening.module.css";
 
@@ -45,6 +46,10 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => lerp(v, b[i
 if (typeof window !== "undefined" && window.__films && canPlayFilm())
   readAhead(matchMedia(WIDE).matches ? FORMATS.wide : FORMATS.phone);
 
+function Invite() {
+  return <div className={s.cta}>{useJoined() ? <p>You’re on the list.</p> : <JoinButton />}</div>;
+}
+
 function Words({ beat, alone }: { beat: number; alone?: boolean }) {
   const on = beat === 0 || alone ? "" : undefined;
   const { id } = BEATS[beat];
@@ -59,9 +64,7 @@ function Words({ beat, alone }: { beat: number; alone?: boolean }) {
             modern rituals
           </h1>
           <p>The merino wool sauna hat. Protect your hair, skin and health. Extend every session.</p>
-          <div className={s.cta}>
-            <JoinButton />
-          </div>
+          <Invite />
         </div>
       </div>
     );
@@ -98,11 +101,14 @@ export default function Hero() {
   const stage = useRef<HTMLDivElement>(null);
   const film = useRef<HTMLDivElement>(null);
   const free = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLImageElement>(null);
   const [still, setStill] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
-    const [tr, st] = [track.current!, stage.current!];
+    // Held here, because React empties the refs before it runs the clean-up below.
+    const [tr, st, box, rest] = [track.current!, stage.current!, film.current!, free.current!];
+    const fine = detail.current!;
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
@@ -134,17 +140,19 @@ export default function Hero() {
     let end = NIGHT;
     let top = NIGHT;
 
+    const finest = () => `/hero/still-${wide.matches ? "wide" : "phone"}-${LAST}.webp`;
+
     const measure = () => {
       const format = wide.matches ? FORMATS.wide : FORMATS.phone;
       stops = wide.matches ? STOPS.wide : STOPS.phone;
       const at = tr.getBoundingClientRect().top + window.scrollY;
       const marks = tr.querySelectorAll<HTMLElement>("[data-mark]");
       step = marks[1].offsetTop - marks[0].offsetTop || 1;
-      exit = free.current!.offsetTop;
+      exit = rest.offsetTop;
       bottom = at + tr.offsetHeight;
       travel = tr.offsetHeight - st.offsetHeight;
       set = gather(st, format);
-      const rest = free.current!;
+      put(rest, "height", "0px");
       put(rest, "height", `${Math.max(root.scrollHeight - (at + exit), 0)}px`);
       if (player) player.resized = true;
       else if (tr.dataset.still !== undefined)
@@ -195,7 +203,7 @@ export default function Hero() {
       if (!player || !phone.matches) return strips.clear();
       // The body fades in over the last of the picture, and the lower strip with it.
       const vh = window.innerHeight;
-      const covered = clamp((vh * 1.4 - (bottom - y)) / (vh * 0.4));
+      const covered = clamp((vh * 1.52 - (bottom - y)) / (vh * 0.4));
       strips.set("top", over ? top : undefined);
       strips.set("bottom", covered < 1 ? mix(end, CREAM, covered) : undefined);
     };
@@ -203,7 +211,8 @@ export default function Hero() {
     const frame = (now: number) => {
       raf = 0;
       // After a late refresh the picture goes on from where it was, rather than leaping to where it should be.
-      const dt = clamp((now - last) / 1000, 0, 0.034);
+      const late = (now - last) / 1000;
+      const dt = clamp(late, 0, 0.034);
       last = now;
       let busy = false;
       if (player) {
@@ -217,12 +226,14 @@ export default function Hero() {
         const behind = Math.abs(place(target) - place(x));
         const i = Math.min(Math.floor(place(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
-        busy = player.tick(target, dt, cap, from);
+        busy = player.tick(target, dt, cap, from, late);
         if (player.live) {
-          film.current!.dataset.on = "";
+          box.dataset.on = "";
           // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
           const stay = wide.matches ? 0 : clamp((y - LAST * step) / (exit - LAST * step));
-          put(film.current!, "scale", (1 + 0.08 * stay).toFixed(4));
+          put(box, "scale", (1 + 0.08 * stay).toFixed(4));
+          // Small stitches are lost in the film, so a still takes over where the reader looks longest.
+          fine.toggleAttribute("data-on", beat === LAST && Math.abs(player.x - stops[LAST]) < 0.25);
           const u = player.timeAt(player.x);
           const dark = dress(set, u);
           const e = player.edges();
@@ -276,6 +287,7 @@ export default function Hero() {
       if (beat !== was) since = performance.now();
       if (!asked && y > 20) {
         asked = true;
+        fine.src = finest();
         void player?.sharpen(1).catch(() => {});
       }
       if (onScreen) run();
@@ -285,13 +297,13 @@ export default function Hero() {
     const drop = () => {
       player?.destroy();
       player = undefined;
-      delete film.current!.dataset.on;
-      root.removeAttribute("data-beats");
+      delete box.dataset.on;
       tr.style.removeProperty("--edge-top");
       tr.style.removeProperty("--edge-end");
     };
     const fallBack = () => {
       drop();
+      root.removeAttribute("data-beats");
       strips.clear();
       tr.dataset.still = "";
       setStill(true);
@@ -306,7 +318,7 @@ export default function Hero() {
       delete tr.dataset.still;
       setStill(false);
       measure();
-      const mine = new FilmPlayer(film.current!, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
+      const mine = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
       player = mine;
       mine.onWake = run;
       degrees.forEach((el, n) => warm < 1 && (el.textContent = String(lerp(ROOM, HEAT[n].to, warm))));
@@ -319,7 +331,7 @@ export default function Hero() {
       // The quick films arrive on their own time, so keep looking until there is a picture.
       const wait = setInterval(() => {
         if (player !== mine || mine.live) clearInterval(wait);
-        run();
+        if (player === mine) run();
       }, 50);
       follow(window.scrollY);
       const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
@@ -330,6 +342,7 @@ export default function Hero() {
     const turn = () => {
       const at = onScreen ? beat : -1;
       start();
+      if (asked) fine.src = finest();
       if (at < 0) return;
       window.scrollTo({ top: at * step, behavior: "instant" });
       from = stops[at];
@@ -374,6 +387,7 @@ export default function Hero() {
       strips.clear();
       delete root.dataset.hero;
       root.removeAttribute("data-intro");
+      root.removeAttribute("data-beats");
     };
   }, []);
 
@@ -397,7 +411,10 @@ export default function Hero() {
           />
         </picture>
         <script dangerouslySetInnerHTML={{ __html: EARLY }} />
-        <div ref={film} className={s.film} />
+        <div ref={film} className={s.film}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={detail} alt="" className={s.fine} />
+        </div>
         {/* Words are laid out in the small viewport, so Safari's toolbar never moves them. */}
         <div className={s.copy}>
           {BEATS.map(({ id }, i) => (

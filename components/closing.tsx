@@ -55,7 +55,8 @@ export default function Closing() {
 
     const frame = (now: number) => {
       raf = 0;
-      const dt = clamp((now - last) / 1000, 0, 0.034);
+      const late = (now - last) / 1000;
+      const dt = clamp(late, 0, 0.034);
       last = now;
       const p = clamp((y - top) / travel);
       const full = away();
@@ -65,7 +66,7 @@ export default function Closing() {
       if (player) {
         // Once the scroll rests, the hat finishes the move it is on.
         const landed = quiet ? (p > 0.3 ? 1 : 0) : ramp(p, 0.04, 0.62);
-        busy = player.tick(full * (1 - landed), dt, full / 0.7, full);
+        busy = player.tick(full * (1 - landed), dt, full / 0.7, full, late);
         if (player.live) {
           down = 1 - player.x / full;
           light = player.edges().light;
@@ -104,6 +105,8 @@ export default function Closing() {
         delete root.dataset.closing;
         delete root.dataset.hero;
       }
+      // The form scrolls away under the header once the pinned part is over.
+      root.toggleAttribute("data-closing-out", y > top + travel + 24);
       if (busy) run();
     };
     const run = () => {
@@ -187,6 +190,7 @@ export default function Closing() {
       reduced.removeEventListener("change", begin);
       drop();
       delete root.dataset.closing;
+      root.removeAttribute("data-closing-out");
     };
   }, []);
 

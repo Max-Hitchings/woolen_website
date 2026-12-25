@@ -6,7 +6,7 @@ const SPECS = [
   ["Wool", "100% merino, 5 mm"],
   ["Size", "226 × 254 × 120 mm"],
   ["Inside", "57 cm round, 7 cm below the crown"],
-  ["Brim", "Turned under and stitched all the way round"],
+  ["Brim", "Folded under, single stitched"],
 ];
 
 const QUESTIONS = [
@@ -42,7 +42,7 @@ export default function HomeBody() {
           />
         </div>
         <p className={`${s.lead} ${s.stitches}`}>
-          The brim is folded under and stitched once all the way round, 299 stitches in 73 centimetres.
+          299 stitches, 73 centimetres round.
         </p>
       </section>
 

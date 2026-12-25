@@ -74,5 +74,8 @@ export function useWaitlist() {
     setMessage(reason);
   }
 
-  return { status, message, join, reject };
+  /** An error has been read once the address is being changed. */
+  const clear = () => setStatus("idle");
+
+  return { status, message, join, reject, clear };
 }

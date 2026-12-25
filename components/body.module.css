@@ -5,7 +5,7 @@
   --gap: 112px;
   position: relative;
   z-index: 2;
-  margin-top: -40svh;
+  margin-top: -52svh;
   padding: calc(40svh + 48px) var(--edge) var(--gap);
   background:
     linear-gradient(rgb(245 240 235 / 0), var(--cream)) 0 0 / 100% 40svh no-repeat,
@@ -57,9 +57,13 @@
 }
 
 .brim {
-  height: calc(var(--mm) * 53);
+  height: calc(var(--mm) * 30);
   margin: 56px calc(var(--edge) * -1) 24px;
   overflow: hidden;
+}
+
+.join {
+  scroll-margin-top: 84px;
 }
 
 /* 110.3 mm across in the picture, so this width is life size. */
@@ -68,6 +72,7 @@
   min-width: 100%;
   max-width: none;
   height: auto;
+  margin-top: calc(var(--mm) * -23);
   margin-left: min(0px, max(100% - var(--mm) * 110.3, 50% - var(--mm) * 70));
 }
 
@@ -175,6 +180,7 @@
 
 @media (min-width: 760px) {
   .body {
+    margin-top: -40svh;
     --mm: 4.4px;
     --gap: clamp(112px, 10vw, 168px);
   }
@@ -216,7 +222,7 @@
 
   .brim img {
     width: 100%;
-    margin-left: 0;
+    margin: 0;
   }
 
   .stitches {
@@ -338,8 +344,9 @@
 /* Upright tablets: the text column runs longer than a wide picture would. */
 @media (min-width: 760px) and (max-width: 1099px) {
   .product > img {
-    min-height: 0;
-    aspect-ratio: 4 / 5;
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
     object-position: 46% 50%;
   }
 
@@ -348,7 +355,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (scripting: none) {
   .body {
     margin-top: 0;
     padding-top: var(--gap);
