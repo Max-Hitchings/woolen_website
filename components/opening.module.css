@@ -298,6 +298,11 @@
 }
 
 @media (min-aspect-ratio: 1/1) {
+  .stage[data-tone="light"]::before,
+  .stage[data-tone="light"]::after {
+    content: none;
+  }
+
   .stage img,
   .stage canvas {
     object-position: 62% 50%;

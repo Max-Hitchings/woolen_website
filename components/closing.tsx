@@ -8,7 +8,7 @@ import HomeWaitlistForm from "./home-waitlist-form";
 import s from "./opening.module.css";
 
 /** The frame of the opening where the hat hangs in the studio, before it has moved on. */
-const AWAY = { phone: 36, wide: 28 };
+const AWAY = { phone: 40, wide: 32 };
 /** Where the hat sits in the picture on the bench: crown and brim, 0 top to 1 bottom. */
 const HAT = [0.31, 0.566];
 

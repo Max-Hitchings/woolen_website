@@ -1,6 +1,22 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: Rebuilt the homepage opening around five stops and two versions of every film, a quick one for the whole shot and a sharp one on top.
+- Why: On a phone, scrolling straight after the page opened missed the first animation and then jumped, because 15 MB of film had to arrive in order. The whole shot can now be drawn after 0.45 MB.
+- Follow-up: Make both versions with `render/scripts/shrink.py`; keep file names tied to content, because they are cached for a year.
+
+- Change: The temperatures stay on screen for about two screens of scroll after their stop, and on phones appear without waiting for the picture.
+- Why: Max found them easy to scroll past.
+- Follow-up: Keep `--hold` longer than a hard swipe.
+
+- Change: Removed the seam that ran down the page, the waitlist bar and the framed photo; one header, footer, form, join dialog and grid now serve every page.
+- Why: The seam forced uneven margins and empty stretches. The strip and the brim photo keep the actual-size idea.
+- Follow-up: New sections use the variables in `app/globals.css` and start on its edges.
+
+- Change: Brought the supporting pages in line with the homepage: 95 and 77 degrees with their source, a stitched brim, not launched yet. Removed figures without a source.
+- Why: Pages contradicted each other.
+- Follow-up: Add figures only with a source.
+
 - Change: Replaced the homepage sections after the hero with the "Actual Size" redesign, and extended the hero with a second film in which the hat rises from 77 to 95 degrees.
 - Why: One idea, the real hat at its real size, carries the page from the opening shot to the waitlist.
 - Follow-up: The temperatures rest on one study, cited in the footer; keep the two together.

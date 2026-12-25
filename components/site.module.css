@@ -110,7 +110,9 @@
   color: var(--charcoal);
 }
 
-.header:is([data-form], [data-joined], [data-boot]) .join,
+/* The form of the closing shot is in place before it can be seen, so it only counts once the scene is dark. */
+.header:is([data-joined], [data-boot]) .join,
+:global(html:not([data-closing="light"])) .header[data-form] .join,
 :global(html[data-intro]) .header .join {
   opacity: 0;
   visibility: hidden;
