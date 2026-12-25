@@ -19,7 +19,8 @@ export function openModal(box: HTMLDialogElement) {
     () => {
       release();
       // The button that opened it can be gone by now, and the keyboard would start again from the top.
-      if (document.activeElement === document.body)
+      const at = document.activeElement;
+      if (at === document.body || box.contains(at))
         document.querySelector<HTMLElement>("header a")?.focus({ preventScroll: true });
     },
     { once: true },

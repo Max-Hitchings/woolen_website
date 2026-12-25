@@ -429,12 +429,12 @@
 
   .heat dl div {
     position: absolute;
-    top: var(--brim);
+    top: var(--brim, 39%);
     left: 0;
     justify-content: flex-start;
     align-items: flex-end;
     gap: 20px;
-    width: calc(var(--reach) - var(--edge) - 28px);
+    width: calc(var(--reach, 55vw) - var(--edge) - 28px);
     height: 0;
     min-height: 0;
     border-top: 0;
@@ -442,7 +442,7 @@
   }
 
   .heat dl div:last-child {
-    top: var(--bench);
+    top: var(--bench, 78%);
   }
 
   .heat dt {
