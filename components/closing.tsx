@@ -68,7 +68,8 @@ export default function Closing() {
       let down = 1;
       if (player) {
         const landed = ramp(p, 0.04, 0.72);
-        busy = player.tick(full * (1 - landed), dt, full / 0.7, full, late);
+        // Back up at the words, the room clears twice as fast to make way for them.
+        busy = player.tick(full * (1 - landed), dt, full / (y < clear ? 0.35 : 0.7), full, late);
         if (player.live) {
           down = 1 - player.x / full;
           light = player.edges().light;
@@ -97,7 +98,8 @@ export default function Closing() {
           );
         }
         put(st, "background-color", light ? "var(--cream)" : "var(--night)");
-        put(st, "--edge-top", light ? "var(--cream)" : "transparent");
+        // Below the page's cream, a room still dark starts softly rather than at a hard line.
+        put(st, "--edge-top", light || y < top ? "var(--cream)" : "transparent");
         words.toggleAttribute("data-on", down > (words.hasAttribute("data-on") ? 0.5 : 0.72));
       }
       const tone = light ? "light" : "dark";
