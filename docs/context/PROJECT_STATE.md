@@ -1,7 +1,7 @@
 # Project State
 
 ## Last Updated
-2026-03-29
+2026-12-25
 
 ## Current Repo Purpose
 This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product as desirable and effectively sold out, educate visitors on why sauna hats matter, and capture waitlist demand.
@@ -16,6 +16,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The waitlist API route accepts POST requests, validates email format, and creates contacts in Loops.so with mailing list enrollment.
 - Meta Pixel is wired globally from the root layout and tracks `PageView` events across initial loads and client-side route changes when `META_PIXEL_ID` is configured.
 - Successful waitlist submissions now emit matching browser and server `Lead` events to Meta using a shared `event_id` for deduplication.
+- A slow or unreachable Meta Conversions API no longer delays or fails a waitlist signup; the failure is logged instead.
 - The waitlist flow persists `_fbc` from inbound `fbclid` query params and forwards `_fbp` / `_fbc`, hashed email, IP, and user agent to Meta Conversions API when configured.
 - The root layout suppresses hydration warnings on `<body>` so extension-injected body attributes do not trigger false-positive hydration mismatch errors during development.
 - The root layout now wraps the global Meta Pixel client component in a React `Suspense` boundary so Next.js 16 can prerender `/_not-found` without `useSearchParams()` causing a CSR bailout build error.
