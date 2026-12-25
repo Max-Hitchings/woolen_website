@@ -1,4 +1,4 @@
-/** The camera's picture behind the hat, and the head that hides part of it. */
+/** The camera's picture behind the hat, and the shade the hat throws on the head. */
 
 /** The face tracker assumes a camera that sees 63 degrees from top to bottom. */
 export const FOCUS = 1 / Math.tan((63 * Math.PI) / 360);
@@ -25,7 +25,7 @@ void main() { color = vec4(texture(uPicture, vAt).rgb, 1.); }`;
 const HEAD_VERT = `#version 300 es
 in vec3 aAt; uniform mat4 uView; out vec3 vAt;
 void main() { vAt = aAt; gl_Position = uView * vec4(aAt, 1.); }`;
-/** The head itself is not drawn. It keeps the hat from showing through it, and carries the shade under the brim. */
+/** The head itself is not drawn, only the shade on it under the brim. */
 const HEAD_FRAG = `#version 300 es
 precision mediump float; in vec3 vAt; out vec4 color;
 void main() {
@@ -34,7 +34,7 @@ void main() {
 }`;
 
 /** An average head with its ears and a little hair, in mm, in the face tracker's own axes. */
-const HEAD = { middle: [0, 22, -46], side: 96, up: 122, down: 126, front: 97 };
+export const HEAD = { middle: [0, 22, -46], size: [92, 124, 97] };
 
 export class Mirror {
   private picturing: WebGLProgram;
@@ -64,11 +64,11 @@ export class Mirror {
     const point = (r: number, c: number) => {
       const [a, b] = [(r / R) * Math.PI, (c / C) * 2 * Math.PI];
       const y = Math.cos(a);
-      const { middle, side, up, down, front } = HEAD;
+      const { middle, size } = HEAD;
       ball.push(
-        middle[0] + side * Math.sin(a) * Math.sin(b),
-        middle[1] + (y > 0 ? up : down) * y,
-        middle[2] + front * Math.sin(a) * Math.cos(b),
+        middle[0] + size[0] * Math.sin(a) * Math.sin(b),
+        middle[1] + size[1] * y,
+        middle[2] + size[2] * Math.sin(a) * Math.cos(b),
       );
     };
     for (let r = 0; r < R; r++)
@@ -97,7 +97,7 @@ export class Mirror {
     gl.depthMask(true);
   }
 
-  head(view: Float32Array) {
+  shade(view: Float32Array) {
     const { gl } = this;
     gl.useProgram(this.heading);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.heading, "uView"), false, view);
@@ -105,8 +105,10 @@ export class Mirror {
     // Only its near side, or the shade would be laid on twice.
     gl.enable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
+    gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES, 0, this.points);
     gl.disable(gl.BLEND);
+    gl.depthMask(true);
     gl.disable(gl.CULL_FACE);
   }
 }

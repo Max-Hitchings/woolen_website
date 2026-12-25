@@ -123,6 +123,13 @@ body:has(> dialog[aria-label="Menu"][open]) {
   background-color: var(--cream) !important;
 }
 
+/* The mirror is dark to the edges of the screen, behind Android's bars too. */
+@media (max-width: 759px) {
+  body:has(dialog[data-mirror][open]) {
+    background-color: var(--night) !important;
+  }
+}
+
 /* Once scrolling, Safari takes those areas from the fixed element at each edge. */
 .hero-strip {
   position: fixed;

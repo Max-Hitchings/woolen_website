@@ -9,7 +9,7 @@ export type Pose = { yaw: number; pitch: number; zoom: number; x: number; y: num
 export type Turn = [number[], number[], number[]];
 type Shot = { turn: Turn; at: number[]; lens: [number, number]; near: number; far: number };
 /** The hat, and the head it is on, as seen by the camera. */
-export type Worn = { turn: Turn; at: number[]; head: Turn; headAt: number[] };
+export type Worn = { turn: Turn; at: number[]; head: Turn; headAt: number[]; ball: Float32Array };
 
 const VERT = `#version 300 es
 precision highp float;
@@ -60,7 +60,10 @@ const FRAG = `#version 300 es
 precision highp float;
 in vec3 vPos, vNormal, vEye, vFill;
 in float vKey, vCrown, vGlow;
-uniform vec3 uKeyDir, uFillDir, uKeyColor;
+uniform vec3 uKeyDir, uFillDir, uKeyColor, uEye;
+/** From the hat to a head as a ball of size 1, when it is worn. */
+uniform mat4 uHead;
+uniform float uWorn;
 #ifdef THREAD
 in vec2 vAt;
 uniform float uNear;
@@ -77,7 +80,14 @@ float wrap(vec3 n, vec3 l) { return max((dot(n, l) + .3) / 1.3, .04); }
 
 void main() {
   vec3 n = normalize(vNormal), eye = normalize(vEye), m = n;
-  float shade = 1., deep = 1., alpha = 1.;
+  float shade = 1., deep = 1., alpha = 1., seen = 1.;
+  if (uWorn > 0.) {
+    // The head hides what is behind it. Its edge is hair and ears, never a line, so the hat fades there.
+    vec3 a = (uHead * vec4(uEye, 1.)).xyz, d = (uHead * vec4(vPos, 1.)).xyz - a;
+    float t = -dot(a, d) / dot(d, d);
+    seen = mix(1., smoothstep(.98, 1.2, length(a + t * d)), smoothstep(.985, .955, t));
+    if (seen < .01) discard;
+  }
   #ifdef THREAD
   // Fine filaments, twisted round each other.
   float ply = sin(vAt.x * 7. + vAt.y * 3.);
@@ -130,7 +140,7 @@ void main() {
   #endif
   vec3 c = wool * light * (1. + .35 * rim);
   c = c / (1. + max(c - .62, 0.) * .55);
-  color = vec4(pow(c, vec3(1. / 2.2)), 1.) * alpha;
+  color = vec4(pow(c, vec3(1. / 2.2)), 1.) * alpha * seen;
 }`;
 
 /** A soft shadow on nothing in particular, so the hat has a place to be. */
@@ -385,10 +395,10 @@ export class HatView {
     if (!head) return;
     const lens: [number, number] = [(FOCUS * cx * vh) / vw, FOCUS * cy];
     const shot = { lens, near: 60, far: 3000 };
-    mirror.head(this.view({ ...shot, turn: head.head, at: head.headAt }));
+    mirror.shade(this.view({ ...shot, turn: head.head, at: head.headAt }));
     const from = this.lights[0].from;
     this.lights[0].from = unit([light.from, WINDOW.from[1], WINDOW.from[2]]);
-    this.paint({ ...shot, turn: head.turn, at: head.at, dots: (lens[1] * h) / 2 / -head.at[2], gain: light.gain });
+    this.paint({ ...shot, turn: head.turn, at: head.at, dots: (lens[1] * h) / 2 / -head.at[2], gain: light.gain, ball: head.ball });
     this.lights[0].from = from;
   }
 
@@ -410,7 +420,7 @@ export class HatView {
     return view;
   }
 
-  private paint({ dots, gain = [1, 1, 1], ...shot }: Shot & { dots: number; gain?: number[] }) {
+  private paint({ dots, gain = [1, 1, 1], ball, ...shot }: Shot & { dots: number; gain?: number[]; ball?: Float32Array }) {
     const { gl } = this;
     const M = shot.turn;
     // The turn can also make the hat larger, which must not touch directions.
@@ -434,9 +444,12 @@ export class HatView {
       ["uKey", "uFillR", "uFillG", "uFillB"].forEach((name, n) => gl.uniform4fv(this.spot(p, name), sets[n]));
       gl.uniform3fv(this.spot(p, "uKeyColor"), WINDOW.color.map((c, k) => c * gain[k]));
       gl.uniform3fv(this.spot(p, "uEye"), eye);
+      gl.uniform1f(this.spot(p, "uWorn"), ball ? 1 : 0);
+      if (ball) gl.uniformMatrix4fv(this.spot(p, "uHead"), false, ball);
       gl.uniform3fv(this.spot(p, "uKeyDir"), key);
       gl.uniform3fv(this.spot(p, "uFillDir"), fill);
     };
+    if (ball) gl.enable(gl.BLEND);
     set(this.felt);
     gl.bindVertexArray(this.vaos[0]);
     gl.uniform1f(this.spot(this.felt, "uLayers"), 0);

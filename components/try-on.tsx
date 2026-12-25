@@ -164,7 +164,7 @@ export default function TryOn() {
       </button>
       <p>Uses your front camera. The picture never leaves your device.</p>
 
-      <dialog ref={box} className={s.mirror} aria-label="Try the hat on" onClose={close}>
+      <dialog ref={box} data-mirror className={s.mirror} aria-label="Try the hat on" onClose={close}>
         <div ref={glass} className={s.glass} data-state={state}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {picture && <img src={picture.url} alt="You, wearing the hat" />}

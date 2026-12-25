@@ -9,8 +9,8 @@ import s from "./pick-up.module.css";
 /** The sides worth a closer look. The first is the whole hat, which turns as the page passes. */
 const VIEWS: { name: string; text: string; pose: Pose }[] = [
   { name: "Whole", text: "Drag to turn it.", pose: { yaw: 0, pitch: 0.12, zoom: 1, x: 0, y: -8 } },
-  { name: "Brim", text: "Folded under and stitched all the way round.", pose: { yaw: 1, pitch: 0.34, zoom: 2.7, x: 0, y: -52 } },
-  { name: "Thread", text: "Embroidered in thread matched to the wool.", pose: { yaw: 0, pitch: 0.1, zoom: 5.2, x: 0, y: -44 } },
+  { name: "Brim", text: "Folded under and stitched all the way round.", pose: { yaw: 1, pitch: 0.34, zoom: 2.7, x: 0, y: -60 } },
+  { name: "Thread", text: "Embroidered in thread matched to the wool.", pose: { yaw: 0, pitch: 0.1, zoom: 5.2, x: 0, y: -47 } },
   { name: "Inside", text: "57 cm round, 7 cm below the crown.", pose: { yaw: -0.35, pitch: -0.74, zoom: 0.98, x: 0, y: -4 } },
 ];
 const KEYS = ["yaw", "pitch", "zoom", "x", "y"] as const;

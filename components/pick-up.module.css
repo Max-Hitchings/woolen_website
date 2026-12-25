@@ -38,7 +38,7 @@
 .stage canvas {
   animation: arrive 0.4s both;
   /* Close up, the wool fades into the page instead of ending in a straight edge. */
-  mask-image: linear-gradient(transparent, #000 56px calc(100% - 56px), transparent);
+  mask-image: linear-gradient(transparent, #000 32px calc(100% - 32px), transparent);
 }
 
 .stage[data-live] img {

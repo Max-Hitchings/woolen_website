@@ -1,5 +1,6 @@
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { Turn, Worn } from "./hat-view";
+import { HEAD } from "./mirror";
 import { clamp } from "./scroll";
 
 /**
@@ -35,6 +36,19 @@ export function loadFace() {
   engine.catch(() => (engine = undefined));
   return engine;
 }
+
+const LEAN = [
+  [1, 0, 0],
+  [0, Math.cos(FIT.lean), -Math.sin(FIT.lean)],
+  [0, Math.sin(FIT.lean), Math.cos(FIT.lean)],
+].map((row) => row.map((v) => v * FIT.size));
+/** From the hat to a head that is a ball of size 1, by columns. The hat never moves on the head, so it is always the same. */
+const BALL = new Float32Array(16);
+for (let k = 0; k < 3; k++) {
+  for (let c = 0; c < 3; c++) BALL[c * 4 + k] = LEAN[k][c] / HEAD.size[k];
+  BALL[12 + k] = (FIT.at[k] - HEAD.middle[k]) / HEAD.size[k];
+}
+BALL[15] = 1;
 
 const times = (a: Turn, b: number[][]) => a.map((row) => [0, 1, 2].map((k) => row[0] * b[0][k] + row[1] * b[1][k] + row[2] * b[2][k])) as Turn;
 const move = (a: Turn, v: number[], by: number[]) => a.map((row, k) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2] + by[k]);
@@ -83,8 +97,7 @@ export class Face {
     // The picture is a mirror, but the wordmark should still read, so the head is mirrored and the hat is only turned.
     const head: Turn = [[x[0], -y[0], -z[0]], [-x[1], y[1], z[1]], [-x[2], y[2], z[2]]];
     const headAt = [-m[12] * 10, m[13] * 10, m[14] * 10];
-    const [c, s] = [Math.cos(FIT.lean), Math.sin(FIT.lean)];
-    return { head, headAt, turn: times(head, [[1, 0, 0], [0, c, -s], [0, s, c]].map((r) => r.map((v) => v * FIT.size))), at: move(head, FIT.at, headAt) };
+    return { head, headAt, turn: times(head, LEAN), at: move(head, FIT.at, headAt), ball: BALL };
   }
 
   /** How bright and warm the room is, and which side of the face the light falls on. */

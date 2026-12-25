@@ -40,9 +40,16 @@
   position: absolute;
   inset: auto 0 0;
   z-index: 1;
-  height: 220px;
-  background: linear-gradient(to top, rgb(26 17 12 / 0.72), transparent);
+  height: 340px;
+  background: linear-gradient(to top, rgb(26 17 12 / 0.8), rgb(26 17 12 / 0.5) 45%, transparent);
+  opacity: 0.55;
   pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.glass[data-state="waiting"]::after,
+.glass[data-state="looking"]::after {
+  opacity: 1;
 }
 
 .says {
