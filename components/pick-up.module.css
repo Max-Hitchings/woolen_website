@@ -73,7 +73,7 @@
 
 .text {
   min-height: 3.2em;
-  margin-top: 16px;
+  margin: 16px 0;
   font: var(--t-lead);
 }
 
