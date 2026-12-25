@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { canPlayFilm, EARLY, FORMATS, WIDE } from "@/lib/films";
 import { FilmPlayer, readAhead } from "@/lib/film-player";
 import { dress, gather, type Stage } from "@/lib/opening";
-import { clamp, ease, lerp, onScroll, put } from "@/lib/scroll";
+import { clamp, ease, isAndroid, lerp, onScroll, put } from "@/lib/scroll";
 import { Strips } from "@/lib/strips";
 import { useJoined } from "@/lib/use-waitlist";
 import JoinButton from "./join-button";
 import s from "./opening.module.css";
 
 /**
- * The opening is one shot with five places to stop. Scrolling moves from one to
- * the next; the picture travels after it at a pace that can be followed, and the
- * words of each place stay for as long as the reader does.
+ * The opening is one shot with five moments, and one continuous scroll. The
+ * picture moves with the page and rests wherever the page rests; it only slows
+ * a little as it passes each moment, where its words are on screen.
  */
 const BEATS = [
   { id: "intro" },
@@ -23,6 +23,8 @@ const BEATS = [
   { id: "heat" },
 ] as const;
 const LAST = BEATS.length - 1;
+/** The close view of the stitching. */
+const THREAD = LAST - 1;
 
 /** Frame of the shot at every stop, and the end. */
 const STOPS = { phone: [0, 40, 72, 178, 254, 274], wide: [0, 32, 64, 140, 188, 208] };
@@ -112,7 +114,7 @@ export default function Hero() {
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
-    const snaps = matchMedia("(hover: none) and (pointer: coarse) and (max-aspect-ratio: 1/1)");
+    const android = isAndroid();
     const strips = new Strips();
     const words = [...st.querySelectorAll<HTMLElement>("[data-beat]")];
     const degrees = [...st.querySelectorAll<HTMLElement>("b")];
@@ -122,14 +124,14 @@ export default function Hero() {
     let stops = STOPS.phone;
     /** Pixels from one stop to the next, all of the track's travel, and its bottom edge. */
     let [step, travel, bottom] = [1, 1, 1];
+    /** Scroll spent holding the stitching, and where the last stop is. */
+    let [linger, lastAt] = [0, 1];
     /** Where the last stop ends and the body starts to slide over it. */
     let exit = 1;
     let y = window.scrollY;
     /** The stop the scroll is at, or -1 while the page slides over the end. */
     let beat = 0;
     let since = 0;
-    let quiet = true;
-    let settle = 0;
     let raf = 0;
     let last = 0;
     /** How far the temperatures have climbed, 0 to 1. */
@@ -149,6 +151,8 @@ export default function Hero() {
       const at = tr.getBoundingClientRect().top + window.scrollY;
       const marks = tr.querySelectorAll<HTMLElement>("[data-mark]");
       step = marks[1].offsetTop - marks[0].offsetTop || 1;
+      lastAt = marks[LAST].offsetTop;
+      linger = lastAt - LAST * step;
       exit = rest.offsetTop;
       bottom = at + tr.offsetHeight;
       travel = tr.offsetHeight - st.offsetHeight;
@@ -162,22 +166,27 @@ export default function Hero() {
         );
     };
 
+    /** Which stop the scroll is at, in steps. It stands still for a moment at the stitching. */
+    const place = () => (y <= THREAD * step ? y / step : Math.max(THREAD, (y - linger) / step));
+
     /** The temperatures climb from the moment their words can appear until a short scroll past the stop. */
-    const climbAt = () => clamp((y / step - (LAST - 0.5)) / (0.5 + (window.innerHeight * 0.4) / step));
+    const climbAt = () => clamp((place() - (LAST - 0.5)) / (0.5 + (window.innerHeight * (wide.matches ? 0.4 : 0.2)) / step));
     const show = (t: number) =>
       degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - t) ** 2)))));
 
-    /** Where in the shot the scroll asks to be. */
+    /** Where in the shot the scroll asks to be: one smooth curve through every stop, which comes to rest at the stitching and at the last. */
     const aim = () => {
-      const pos = clamp(y / step, 0, LAST);
       const over = y - exit;
       if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - exit) - 0.1) / 0.4)));
-      // Once the scroll rests, so does the picture: at a stop, never on the way.
-      if (quiet) return stops[Math.max(beat, 0)];
+      const pos = clamp(place(), 0, LAST);
       const i = Math.min(Math.floor(pos), LAST - 1);
-      // Each stop holds for a little scroll either side; the first gives way at once, so the page answers the first touch.
-      const hold = i ? 0.2 : 0.03;
-      return lerp(stops[i], stops[i + 1], ease(clamp((pos - i - hold) / (0.8 - hold))));
+      const t = pos - i;
+      const gap = (n: number) => stops[n + 1] - stops[n];
+      // Frames per step while passing a stop. The first already moves, so the page answers the first touch.
+      const pass = (n: number) => (n >= THREAD ? 0 : 0.5 * Math.min(gap(n), gap(Math.max(n - 1, 0))));
+      return (
+        stops[i] + gap(i) * ease(t) + pass(i) * t * (1 - t) ** 2 - pass(i + 1) * t * t * (1 - t)
+      );
     };
 
     const say = (now: number) => {
@@ -189,7 +198,14 @@ export default function Hero() {
       const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * near || now - since > limit);
       let changed = false;
       for (const el of words) {
-        const on = there && Number(el.dataset.beat) === beat;
+        // The captions belong to the light studio. They cannot be read over the sauna, nor once the hat has sunk behind them.
+        const caption = beat > 0 && beat < LAST;
+        const dark = st.dataset.tone === "dark";
+        // The temperatures are the other way round: after a hard swipe they wait for the sauna.
+        const dim = caption
+          ? (!!player?.live && dark) || place() > THREAD + 0.2
+          : beat === LAST && !!player?.live && !dark;
+        const on = there && !dim && Number(el.dataset.beat) === beat;
         if (on !== el.hasAttribute("data-on")) {
           el.toggleAttribute("data-on", on);
           changed = true;
@@ -206,7 +222,7 @@ export default function Hero() {
       if (over && tone !== root.dataset.hero) root.dataset.hero = tone;
       else if (!over && root.dataset.hero && !root.hasAttribute("data-closing")) delete root.dataset.hero;
       tr.toggleAttribute("data-passed", !over);
-      if (!player || !phone.matches) return strips.clear();
+      if (!player || android || !phone.matches) return strips.clear();
       // The body fades in over the last of the picture, and the lower strip with it.
       const vh = window.innerHeight;
       const covered = clamp((vh * 1.52 - (bottom - y)) / (vh * 0.4));
@@ -224,19 +240,19 @@ export default function Hero() {
       if (player) {
         const target = aim();
         // Far behind, it passes the stops between more quickly, but it always passes them.
-        const place = (x: number) => {
+        const reach = (x: number) => {
           const i = Math.max(stops.findIndex((v) => v >= x), 1);
           return i - 1 + (x - stops[i - 1]) / (stops[i] - stops[i - 1]);
         };
         const x = Math.max(player.x, 0);
-        const behind = Math.abs(place(target) - place(x));
-        const i = Math.min(Math.floor(place(x)), LAST);
+        const behind = Math.abs(reach(target) - reach(x));
+        const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
         busy = player.tick(target, dt, cap, from, late);
         if (player.live) {
           box.dataset.on = "";
           // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
-          const stay = wide.matches ? 0 : clamp((y - LAST * step) / (exit - LAST * step));
+          const stay = wide.matches ? 0 : clamp((y - lastAt) / (exit - lastAt));
           put(box, "scale", (1 + 0.08 * stay).toFixed(4));
           // Small stitches are lost in the film, so a still takes over where the reader looks longest.
           fine.toggleAttribute("data-on", beat === LAST && Math.abs(player.x - stops[LAST]) < 0.25);
@@ -278,19 +294,9 @@ export default function Hero() {
       player?.rest();
     };
 
-    /** On touch screens one swipe moves one stop. Past the last one the page scrolls freely. */
-    const arm = () => root.toggleAttribute("data-beats", !!player && snaps.matches && y < LAST * step - 2);
-    const rested = () => {
-      quiet = true;
-      arm();
-      run();
-    };
     const follow = (at: number) => {
       y = at;
-      quiet = false;
-      clearTimeout(settle);
-      settle = window.setTimeout(rested, 120);
-      const pos = y / step;
+      const pos = place();
       const was = beat;
       const over = (y - exit) / Math.max(travel - exit, 1);
       // The words leave as the light arrives, so nobody stops at an empty room.
@@ -315,7 +321,6 @@ export default function Hero() {
     };
     const fallBack = () => {
       drop();
-      root.removeAttribute("data-beats");
       strips.clear();
       tr.dataset.still = "";
       setStill(true);
@@ -347,7 +352,7 @@ export default function Hero() {
       }, 50);
       follow(window.scrollY);
       const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-      if (visit && visit.type !== "navigate") from = stops[Math.max(beat, 0)];
+      if (visit && visit.type !== "navigate") from = aim();
     };
 
     /** A phone turned on its side stays at the stop it was at. */
@@ -356,7 +361,7 @@ export default function Hero() {
       start();
       if (asked) fine.src = finest();
       if (at < 0) return;
-      window.scrollTo({ top: at * step, behavior: "instant" });
+      window.scrollTo({ top: tr.querySelectorAll<HTMLElement>("[data-mark]")[at].offsetTop, behavior: "instant" });
       from = stops[at];
     };
 
@@ -389,7 +394,6 @@ export default function Hero() {
     return () => {
       stop();
       off();
-      clearTimeout(settle);
       seen.disconnect();
       sizes.disconnect();
       document.removeEventListener("visibilitychange", hidden);
@@ -399,14 +403,13 @@ export default function Hero() {
       strips.clear();
       delete root.dataset.hero;
       root.removeAttribute("data-intro");
-      root.removeAttribute("data-beats");
     };
   }, []);
 
   return (
     <section ref={track} id="top" className="hero-track" data-still={still ? "" : undefined}>
       {BEATS.map(({ id }, i) => (
-        <div key={id} data-mark className={s.mark} style={{ top: `calc(${i} * var(--step))` }} />
+        <div key={id} data-mark className={s.mark} style={{ top: `calc(${i} * var(--step)${i > THREAD ? " + var(--linger)" : ""})` }} />
       ))}
       <div ref={free} className={s.free} />
       <div ref={stage} data-tone="dark" data-scene="0" className={s.stage}>

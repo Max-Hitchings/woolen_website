@@ -57,6 +57,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Chrome on Android flashes a blue box over whatever is tapped. */
+@supports not (-webkit-touch-callout: none) {
+  html {
+    -webkit-tap-highlight-color: rgb(139 115 85 / 0.18);
+  }
+}
+
 ::selection {
   background: var(--sand);
   color: var(--deep-brown);
@@ -64,15 +71,17 @@ body {
 
 /* Homepage opening: a tall track with one pinned stage. Lengths use the small and
    large viewport units so Safari's toolbar can come and go without a resize.
-   Four steps lead from stop to stop, then the page slides over the last picture. */
+   Four steps lead from moment to moment, then the page slides over the last picture. */
 .hero-track {
-  --step: 80svh;
-  /* The temperatures finish climbing in the first third of this and hold for the rest. */
-  --hold: 120svh;
+  --step: 90svh;
+  /* The close view of the stitching holds for this long. */
+  --linger: 25svh;
+  /* The temperatures finish climbing early in this and hold for the rest. */
+  --hold: 85svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;
-  height: calc(100lvh + 4 * var(--step) + var(--hold) + 60svh);
+  height: calc(100lvh + 4 * var(--step) + var(--linger) + var(--hold) + 60svh);
   background-color: var(--edge-end);
 }
 
@@ -104,22 +113,16 @@ body {
   }
 }
 
-/* One swipe, one stop. Set by the opening while it is on screen (see components/hero.tsx). */
-@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  html[data-beats] {
-    scroll-snap-type: y mandatory;
-  }
-
-  html[data-beats]:has(input:focus) {
-    scroll-snap-type: none;
-  }
-}
-
 /* Before the first scroll Safari paints the areas behind the Dynamic Island and
    its toolbar with the body colour, so the dark scenes share it. */
-body:has(.hero-track:not([data-passed]) > [data-tone="dark"]),
+body:has(.hero-track:not([data-passed]) > [data-scene="0"][data-tone="dark"]),
 html[data-closing="dark"] body {
   background-color: var(--night);
+}
+
+/* The open menu is cream to the edges of the screen. */
+body:has(> dialog[aria-label="Menu"][open]) {
+  background-color: var(--cream) !important;
 }
 
 /* Once scrolling, Safari takes those areas from the fixed element at each edge. */

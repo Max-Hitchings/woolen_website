@@ -22,6 +22,9 @@ export function onScroll(f: Follower) {
   };
 }
 
+/** Touch screens other than Apple's. */
+export const isAndroid = () => matchMedia("(pointer: coarse)").matches && !CSS.supports("-webkit-touch-callout", "none");
+
 /** Writes a style or custom property only when it changes. */
 const written = new WeakMap<HTMLElement, Record<string, string>>();
 export function put(el: HTMLElement, key: string, value: string) {

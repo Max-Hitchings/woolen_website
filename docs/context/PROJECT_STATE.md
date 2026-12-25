@@ -7,7 +7,7 @@
 This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product as desirable and effectively sold out, educate visitors on why sauna hats matter, and capture waitlist demand.
 
 ## Implemented
-- Homepage: a scroll-driven opening with five stops, then actual size, product, questions, founders, quote, a closing shot and the footer.
+- Homepage: a scroll-driven opening with five moments, then actual size, product, questions, founders, quote, a closing shot and the footer.
 - Supporting content pages are present for `our-story`, `the-science`, `our-materials`, `contact`, `shipping`, and `returns`.
 - Shared content pages use a common `ContentPageShell` wrapper with a consistent header, optional waitlist section, and footer.
 - The shared header wordmark links back to `/`, giving users a consistent way to return to the homepage.
@@ -21,7 +21,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The root layout suppresses hydration warnings on `<body>` so extension-injected body attributes do not trigger false-positive hydration mismatch errors during development.
 - The root layout now wraps the global Meta Pixel client component in a React `Suspense` boundary so Next.js 16 can prerender `/_not-found` without `useSearchParams()` causing a CSR bailout build error.
 - Next.js development config explicitly allows requests from `192.168.0.15` via `allowedDevOrigins`, supporting LAN-based local testing against the dev server.
-- In the opening one swipe moves one stop on phones, and every swipe stops at the temperatures, which finish climbing and give way within the next one. Reduced motion and unsupported browsers get a captioned still for every stop.
+- The opening and the closing shot are one continuous scroll on every device: nothing snaps, and the picture rests wherever the page rests. Reduced motion and unsupported browsers get a captioned still for every stop.
 - Every page shares one header, footer, waitlist form and join dialog.
 
 ## Placeholder / Incomplete

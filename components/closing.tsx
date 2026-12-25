@@ -30,8 +30,6 @@ export default function Closing() {
     let player: FilmPlayer | undefined;
     let y = window.scrollY;
     let [top, travel, vh] = [0, 1, 1];
-    let quiet = true;
-    let settle = 0;
     let raf = 0;
     let last = 0;
     /** How the picture moves aside for the form on phones, once the hat is down. */
@@ -66,8 +64,7 @@ export default function Closing() {
       let light = false;
       let down = 1;
       if (player) {
-        // Once the scroll rests, the hat finishes the move it is on.
-        const landed = quiet ? (p > 0.3 ? 1 : 0) : ramp(p, 0.04, 0.62);
+        const landed = ramp(p, 0.04, 0.72);
         busy = player.tick(full * (1 - landed), dt, full / 0.7, full, late);
         if (player.live) {
           down = 1 - player.x / full;
@@ -143,12 +140,6 @@ export default function Closing() {
 
     const follow = (at: number) => {
       y = at;
-      quiet = false;
-      clearTimeout(settle);
-      settle = window.setTimeout(() => {
-        quiet = true;
-        if (player) run();
-      }, 120);
       near();
       if (player || y > top - vh || root.hasAttribute("data-closing")) run();
     };
@@ -183,7 +174,6 @@ export default function Closing() {
     return () => {
       off();
       sizes.disconnect();
-      clearTimeout(settle);
       clearInterval(waiting);
       cancelAnimationFrame(raf);
       words.removeEventListener("focusin", reach);

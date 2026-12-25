@@ -84,22 +84,19 @@
   display: none;
 }
 
-/* Where a swipe comes to rest, and the open stretch after the last stop. */
+/* Where each moment of the shot is, and where the last one ends. */
 .mark,
 .free {
   position: absolute;
   left: 0;
   width: 1px;
-  height: 100svh;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
+  height: 1px;
   pointer-events: none;
 }
 
 .free {
-  top: calc(4 * var(--step) + var(--hold));
+  top: calc(4 * var(--step) + var(--linger) + var(--hold));
   height: 0;
-  scroll-snap-stop: normal;
 }
 
 :global(.hero-track[data-still]) :is(.mark, .free) {
@@ -129,7 +126,7 @@
   position: relative;
   opacity: 0;
   transform: translateY(10px);
-  transition: opacity 0.16s ease-out, transform 0s 0.16s, visibility 0s 0.16s;
+  transition: opacity 0.25s ease-out, transform 0s 0.25s, visibility 0s 0.25s;
 }
 
 .intro[data-on] > div:last-child,
@@ -137,7 +134,7 @@
 .stage .caption[data-on] {
   opacity: 1;
   transform: none;
-  transition: opacity 0.32s ease-out, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: opacity 0.5s ease-out 0.1s, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s;
 }
 
 /* A plain dark floor under the words, soft at its upper edge, whatever the picture does there. */
@@ -155,7 +152,7 @@
 
 @media (max-aspect-ratio: 1/1) {
   .heat > .floor {
-    transition: opacity 0.2s;
+    transition: opacity 0.4s;
   }
 
   .heat[data-on] > .floor {

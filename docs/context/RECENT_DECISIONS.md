@@ -1,6 +1,14 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: Films are decoded in software on Android.
+- Why: On an Android emulator the video hardware returned one picture for many frames, which drew the hat twice and froze the scroll for up to a second.
+- Follow-up: Check on a real Android phone. If software is refused, the page falls back to whatever decoder there is.
+
+- Change: Removed the stops from the opening on phones, and the settling of the picture in the opening and closing on every device. Scroll and picture are now one continuous move. The close view of the stitching holds for 0.25 screens and the temperatures for 0.85 on phones, both tuned by Max on an iPhone.
+- Why: Max found it jumpy on Android and iPhone: a swipe that did not reach the next stop was pulled back.
+- Follow-up: Do not bring scroll snapping back. This replaces the entries below about stops.
+
 - Change: Rebuilt the homepage opening around five stops and two versions of every film, a quick one for the whole shot and a sharp one on top.
 - Why: On a phone, scrolling straight after the page opened missed the first animation and then jumped, because 15 MB of film had to arrive in order. The whole shot can now be drawn after 0.45 MB.
 - Follow-up: Make both versions with `render/scripts/shrink.py`; keep file names tied to content, because they are cached for a year.

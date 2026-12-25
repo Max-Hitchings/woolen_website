@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { openModal } from "@/lib/open-modal";
+import { isAndroid } from "@/lib/scroll";
 import { useJoined } from "@/lib/use-waitlist";
 import JoinButton from "./join-button";
 import s from "./site.module.css";
@@ -59,13 +60,35 @@ export default function SiteHeader({ overFilm = false }: { overFilm?: boolean })
     };
   }, []);
 
+  /** Chrome on Android paints its own bars in the theme colour, so they go dark and light with the header. */
+  useEffect(() => {
+    if (!isAndroid()) return;
+    const root = document.documentElement;
+    const meta = document.querySelector('meta[name="theme-color"]') ?? document.createElement("meta");
+    meta.setAttribute("name", "theme-color");
+    document.head.append(meta);
+    const paint = () => {
+      const dark =
+        root.dataset.hero === "dark" ||
+        root.hasAttribute("data-closing-out") ||
+        header.current!.matches("[data-boot], [data-foot]");
+      const shade = menu.current!.open || !dark ? "#F5F0EB" : "#1a110c";
+      if (meta.getAttribute("content") !== shade) meta.setAttribute("content", shade);
+    };
+    const watch = new MutationObserver(paint);
+    watch.observe(root, { attributeFilter: ["data-hero", "data-closing-out"] });
+    watch.observe(header.current!, { attributeFilter: ["data-boot", "data-foot"] });
+    watch.observe(menu.current!, { attributeFilter: ["open"] });
+    paint();
+    return () => watch.disconnect();
+  }, []);
+
   /** On the homepage the product is one jump away, not a ride through the whole film. */
   const go = (e: React.MouseEvent, href: string) => {
     menu.current!.close();
     const target = path === "/" && href.startsWith("/#") && document.getElementById(href.slice(2));
     if (!target) return;
     e.preventDefault();
-    document.documentElement.removeAttribute("data-beats");
     history.pushState(null, "", href);
     target.scrollIntoView({ behavior: "instant" });
   };

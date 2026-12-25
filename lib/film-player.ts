@@ -18,12 +18,16 @@
 import { decoder, Feed, type Picture } from "./film-decoder";
 import { cell, Reel } from "./film-reel";
 import type { Format } from "./films";
+import { isAndroid } from "./scroll";
 
 const BEHIND = 5;
 const AHEAD = 8;
 /** Finished pictures take almost three times the memory, so fewer are kept. */
 const BEHIND_BMP = 2;
 const AHEAD_BMP = 5;
+/** Seconds the picture trails the scroll, and seconds it takes to get up to speed: enough to round off a wheel's clicks. */
+const LAG = 0.14;
+const RISE = 0.035;
 /** Seconds the sharp picture takes to fade in. */
 const FADE = 0.15;
 /** Quick frames put on the graphics chip per screen refresh. */
@@ -151,6 +155,8 @@ export class FilmPlayer {
   private nearReel?: Reel;
   private nearFeed?: Feed;
   private asPictures = false;
+  private android = isAndroid();
+  private missed = false;
   private fade = 0;
   /** Parts whose sharp film will never come. */
   private dull = [false, false];
@@ -475,9 +481,10 @@ export class FilmPlayer {
     if (!w) return;
     const cover = Math.max(w, h * format.aspect) * Math.min(devicePixelRatio || 1, 3);
     const W = Math.round(Math.min(cover, this.across) / 2) * 2;
-    if (Math.abs(W - canvas.width) < 8) return;
+    const H = Math.round(W / format.aspect);
+    if (Math.abs(W - canvas.width) < 8 && Math.abs(H - canvas.height) < 20) return;
     canvas.width = W;
-    canvas.height = Math.round(W / format.aspect);
+    canvas.height = H;
     this.drawn = "";
   }
 
@@ -502,8 +509,8 @@ export class FilmPlayer {
       this.x = from;
     }
     const before = this.x;
-    const wish = Math.min(Math.max((target - before) / 0.085, -cap), cap);
-    this.speed += (wish - this.speed) * (1 - Math.exp(-dt / 0.04));
+    const wish = Math.min(Math.max((target - before) / LAG, -cap), cap);
+    this.speed += (wish - this.speed) * (1 - Math.exp(-dt / RISE));
     let next = before + this.speed * dt;
     if ((target - before) * (target - next) <= 0 || Math.abs(target - next) < 0.05) {
       next = target;
@@ -525,7 +532,14 @@ export class FilmPlayer {
     }
     const moving = next !== before;
     this.pace(late, moving);
-    const sharp = this.sharpAt(next);
+    let sharp = this.sharpAt(next);
+    // Sharp frames come late on some phones. Once one is missed the quick film carries the move alone,
+    // rather than the picture flicking between the two, and the sharp one returns as it slows.
+    if (this.android) {
+      if (!sharp && moving) this.missed = true;
+      else if (Math.abs(this.speed) < 6) this.missed = false;
+      if (this.missed) sharp = undefined;
+    }
     this.fade = sharp ? Math.min(this.fade + dt / FADE, 1) : 0;
     this.draw(next, sharp);
     return moving || next !== target || (this.fade < 1 && !this.dull[this.find(next).part]) || this.uploads.length > 0 || this.feeds.some(Boolean);
