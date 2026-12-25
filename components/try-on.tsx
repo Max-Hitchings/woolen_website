@@ -15,7 +15,7 @@ const SAYS: Partial<Record<State, string>> = {
   waiting: "Getting the mirror ready.",
   looking: "Bring your face into the middle.",
   refused: "The camera is switched off for this page. Allow it in your browser’s settings, then try again.",
-  missing: "This browser cannot open a camera. Try this page in Safari or Chrome on your phone.",
+  missing: "There is no camera to use here. Try this page in Safari or Chrome on your phone.",
   broken: "The mirror could not start. Please try again.",
 };
 const STUCK: State[] = ["refused", "missing", "broken"];
