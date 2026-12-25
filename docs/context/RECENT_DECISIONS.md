@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: The closing shot starts higher, behind the last words of the page, so its hat follows Poppy's quote at the page's usual gap instead of about 320 pixels. The founders photo is back to its original colours, without the muting filter.
+- Why: Max found too much white space before the final animation, and the photo washed out. The space was empty studio above the hat in the film.
+- Follow-up: `--lap` in `home.module.css` is where the crown stands in the first frame of the closing shot. Update it if `AWAY` in `closing.tsx`, the films or the framing of the stage change.
+
 - Change: Removed files the site no longer uses: the March photos in `public/images/`, the first setup guide, the first design reference and its Figma screenshot, `lib/utils.ts`, and the `clsx` and `tailwind-merge` packages.
 - Why: The rebuilt homepage and supporting pages use none of them, and the photos were still being published with the site.
 - Follow-up: The originals are in git at `e560aa4`, including the full-size founders photo and the 3712 x 4608 `hero.jpeg`. The scripts in `render/scripts/` stay, because they make the films.
