@@ -31,7 +31,7 @@ const TIMES = [0, 0.32, 0.525, 1, 1.845];
 /** Least seconds from each stop to the next. */
 const PACE = [0.65, 0.5, 1, 0.85, 0.45];
 
-/** Degrees at the head and on the bench. Both warm up from room temperature. */
+/** Degrees at the head and on the bench. Both climb from room temperature with the scroll. */
 const HEAT = [
   { label: "At your head", to: 95 },
   { label: "On the bench", to: 77 },
@@ -132,6 +132,7 @@ export default function Hero() {
     let settle = 0;
     let raf = 0;
     let last = 0;
+    /** How far the temperatures have climbed, 0 to 1. */
     let warm = 0;
     let onScreen = true;
     let asked = false;
@@ -160,6 +161,11 @@ export default function Hero() {
           dress(gather(el, format), TIMES[Number(el.dataset.scene)]),
         );
     };
+
+    /** The temperatures climb from the moment their words can appear until a short scroll past the stop. */
+    const climbAt = () => clamp((y / step - (LAST - 0.5)) / (0.5 + (window.innerHeight * 0.4) / step));
+    const show = (t: number) =>
+      degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - t) ** 2)))));
 
     /** Where in the shot the scroll asks to be. */
     const aim = () => {
@@ -248,10 +254,13 @@ export default function Hero() {
         }
       }
       const said = say(now);
-      if (words[LAST].hasAttribute("data-on") && warm < 1) {
-        warm = Math.min(warm + dt / 0.45, 1);
-        degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - warm) ** 3)))));
-        busy ||= warm < 1;
+      const climb = climbAt();
+      if (warm !== climb) {
+        // A fast swipe still shows them climbing; out of sight they wait where they will be met.
+        const seen = words[LAST].hasAttribute("data-on");
+        warm = seen ? warm + clamp(climb - warm, -dt / 0.45, dt / 0.45) : beat < LAST && beat >= 0 ? 0 : climb;
+        show(warm);
+        busy ||= seen && warm !== climb;
       }
       surround();
       if (busy || !said) run();
@@ -321,7 +330,7 @@ export default function Hero() {
       const mine = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
       player = mine;
       mine.onWake = run;
-      degrees.forEach((el, n) => warm < 1 && (el.textContent = String(lerp(ROOM, HEAT[n].to, warm))));
+      show(warm);
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
       void mine.ready
         .then(() => mine.sharpen(0))
