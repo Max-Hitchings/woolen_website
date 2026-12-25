@@ -1,8 +1,15 @@
-import { FLOATS, readHat, type HatModel } from "./hat-model";
+import { FLOATS, type HatModel } from "./hat-model";
+import { FOCUS, Mirror, program } from "./mirror";
 import { clamp, lerp } from "./scroll";
 
 /** Where the hat is: turned and tipped in radians, how close, and which point of it (mm) is in the middle. */
 export type Pose = { yaw: number; pitch: number; zoom: number; x: number; y: number };
+
+/** Rows of a rotation, times a size. */
+export type Turn = [number[], number[], number[]];
+type Shot = { turn: Turn; at: number[]; lens: [number, number]; near: number; far: number };
+/** The hat, and the head it is on, as seen by the camera. */
+export type Worn = { turn: Turn; at: number[]; head: Turn; headAt: number[] };
 
 const VERT = `#version 300 es
 precision highp float;
@@ -170,34 +177,40 @@ const patch = (wide: number) => {
   return band.map((b) => (b / full) * Math.PI);
 };
 
-const program = (gl: WebGL2RenderingContext, vert: string, frag: string, define = "") => {
-  const p = gl.createProgram()!;
-  for (const [kind, text] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]] as const) {
-    const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, text.replace("300 es", `300 es${define}`));
-    gl.compileShader(shader);
-    gl.attachShader(p, shader);
-  }
-  gl.linkProgram(p);
-  return p;
-};
+const unfold = (file: ArrayBuffer) =>
+  new Promise<HatModel>((done, fail) => {
+    const worker = new Worker(new URL("./hat-worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }) => (worker.terminate(), done(data));
+    worker.onerror = () => (worker.terminate(), fail(new Error("The hat's shape could not be read")));
+    worker.postMessage(file, [file]);
+  });
 
-const image = async (src: string, signal: AbortSignal) => {
-  const reply = await fetch(src, { signal });
-  if (!reply.ok) throw new Error(`${src}: ${reply.status}`);
-  return reply;
-};
+type Parts = { model: HatModel; shade: ImageBitmap; height: ImageBitmap; press: ImageBitmap };
+let parts: Promise<Parts> | undefined;
 
-/** Everything the picture needs from the network, about 0.3 MB. */
-export async function fetchHat(signal: AbortSignal) {
-  const bitmap = async (src: string) => createImageBitmap(await (await image(src, signal)).blob());
-  const [model, wool, press] = await Promise.all([
-    image("/hat/hat.bin", signal).then((r) => r.arrayBuffer()).then(readHat),
-    bitmap("/hat/wool.avif"),
-    bitmap("/hat/press.webp"),
-  ]);
-  return { model, wool, press };
+/** Everything the picture needs from the network, about 0.3 MB. Asked for once. */
+export function fetchHat() {
+  parts ??= (async () => {
+    const get = async (src: string) => {
+      const reply = await fetch(src);
+      if (!reply.ok) throw new Error(`${src}: ${reply.status}`);
+      return reply;
+    };
+    const [model, wool, press] = await Promise.all([
+      get("/hat/hat.bin").then((r) => r.arrayBuffer()).then(unfold),
+      get("/hat/wool.avif").then((r) => r.blob()).then((b) => createImageBitmap(b)),
+      get("/hat/press.webp").then((r) => r.blob()).then((b) => createImageBitmap(b)),
+    ]);
+    // One picture holds the wool twice: its shade above, its height below.
+    const { width: w } = wool;
+    const [shade, height] = await Promise.all([createImageBitmap(wool, 0, 0, w, w), createImageBitmap(wool, 0, w, w, w)]);
+    return { model, shade, height, press };
+  })();
+  parts.catch(() => (parts = undefined));
+  return parts;
 }
+
+const pause = () => new Promise((done) => setTimeout(done, 30));
 
 export class HatView {
   private gl: WebGL2RenderingContext;
@@ -208,11 +221,31 @@ export class HatView {
   private spots = new Map<string, WebGLUniformLocation | null>();
   private count: number;
   private threads: number;
+  private mirror?: Mirror;
   private lights: { band: number[]; from: Vec; color: number[] }[];
 
-  constructor(
+  /** Gets ready in small steps, so that a page that is being scrolled keeps moving. */
+  static async start(canvas: HTMLCanvasElement, ready: Parts) {
+    const view = new HatView(canvas, ready.model);
+    const { gl } = view;
+    const programs = [view.felt, view.thread, view.shadow];
+    const done = gl.getExtension("KHR_parallel_shader_compile")?.COMPLETION_STATUS_KHR;
+    for (let k = 0; k < 100 && done && !programs.every((p) => gl.getProgramParameter(p, done)); k++) await pause();
+    for (const p of programs)
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+        throw new Error(
+          (gl.getProgramInfoLog(p) ?? "") + (gl.getAttachedShaders(p) ?? []).map((x) => gl.getShaderInfoLog(x)).join(),
+        );
+    for (const step of view.steps(ready)) {
+      step();
+      await pause();
+    }
+    return view;
+  }
+
+  private constructor(
     private canvas: HTMLCanvasElement,
-    { model, wool, press }: { model: HatModel; wool: ImageBitmap; press: ImageBitmap },
+    model: HatModel,
   ) {
     const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "high-performance" });
     if (!gl) throw new Error("No WebGL 2");
@@ -220,15 +253,13 @@ export class HatView {
     this.felt = program(gl, VERT, FRAG);
     this.thread = program(gl, VERT, FRAG, "\n#define THREAD");
     this.shadow = program(gl, SHADOW_VERT, SHADOW_FRAG);
-    for (const p of [this.felt, this.thread, this.shadow])
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-        throw new Error(
-          (gl.getProgramInfoLog(p) ?? "") + (gl.getAttachedShaders(p) ?? []).map((x) => gl.getShaderInfoLog(x)).join(),
-        );
     this.count = model.index.length;
     this.threads = model.threadCount;
     this.lights = [WINDOW, ...FILL].map(({ from, wide, color }) => ({ band: patch(wide), from: unit(from), color }));
+  }
 
+  private steps({ model, shade, height, press }: Parts) {
+    const { gl } = this;
     const buffer = (data: AllowSharedBufferSource, kind: number = gl.ARRAY_BUFFER) => {
       gl.bindBuffer(kind, gl.createBuffer());
       gl.bufferData(kind, data, gl.STATIC_DRAW);
@@ -253,14 +284,14 @@ export class HatView {
       gl.bindVertexArray(null);
       this.vaos.push(v);
     };
-    vao(() => {
+    const shapes = () => vao(() => {
       buffer(model.shape as Float32Array<ArrayBuffer>);
       wire(this.felt, [["aPos", 3], ["aNormal", 3], ["aWool", 2], ["aMade", 2], ["aPress", 2]], gl.FLOAT, FLOATS * 4);
       buffer(model.light as Int8Array<ArrayBuffer>);
       wire(this.felt, LIGHT, gl.BYTE, 16);
       buffer(model.index as Uint32Array<ArrayBuffer>, gl.ELEMENT_ARRAY_BUFFER);
     });
-    vao(() => {
+    const threads = () => vao(() => {
       const [L, A] = [9, 6];
       const tube: number[] = [];
       for (let i = 0; i < L; i++)
@@ -274,22 +305,15 @@ export class HatView {
       buffer(model.threadLight as Int8Array<ArrayBuffer>);
       wire(this.thread, LIGHT, gl.BYTE, 16, 1);
     });
-    vao(() => {
+    const floor = () => vao(() => {
       buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
       wire(this.shadow, [["aAt", 2]], gl.FLOAT, 8);
     });
 
-    // One picture holds the wool twice: its shade above, its height below.
-    const texture = (unitNo: number, source: ImageBitmap, half: number, repeat: boolean) => {
+    const texture = (unitNo: number, source: ImageBitmap, repeat: boolean) => () => {
       gl.activeTexture(gl.TEXTURE0 + unitNo);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      const size = repeat ? source.width : source.height;
-      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-      const cut = document.createElement("canvas");
-      cut.width = source.width;
-      cut.height = size;
-      cut.getContext("2d")!.drawImage(source, 0, -half * size);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cut);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       const edge = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
@@ -298,19 +322,22 @@ export class HatView {
       const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
       if (sharp && repeat) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     };
-    texture(0, wool, 0, true);
-    texture(1, wool, 1, true);
-    texture(2, press, 0, false);
-
+    const settle = () => {
     for (const p of [this.felt, this.thread]) {
       gl.useProgram(p);
       const scale = new Float32Array(16).map((_, k) => model.scale[k]);
       gl.uniform4fv(gl.getUniformLocation(p, "uScale"), scale);
-      gl.uniform3fv(gl.getUniformLocation(p, "uKeyColor"), WINDOW.color);
       ["uShade", "uHeight", "uPressed"].forEach((name, n) => gl.uniform1i(gl.getUniformLocation(p, name), n));
     }
-    gl.enable(gl.DEPTH_TEST);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.DEPTH_TEST);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      // The first drawing of all is the slowest, so it is a very small one.
+      const { width, height } = this.canvas;
+      this.canvas.width = this.canvas.height = 8;
+      this.draw({ yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 }, 272);
+      Object.assign(this.canvas, { width, height });
+    };
+    return [shapes, threads, floor, texture(0, shade, true), texture(1, height, true), texture(2, press, false), settle];
   }
 
   private spot(p: WebGLProgram, name: string) {
@@ -324,32 +351,12 @@ export class HatView {
     const { gl, canvas } = this;
     const [w, h] = [canvas.width, canvas.height];
     const [cy, sy, cx, sx] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    // Rows of the turn: first round the hat's own axis, then towards the viewer.
-    const M = [[cy, 0, sy], [sx * sy, cx, -sx * cy], [-cx * sy, sx, cx * cy]];
-    const back = (v: Vec): Vec => [0, 1, 2].map((k) => M[0][k] * v[0] + M[1][k] * v[1] + M[2][k] * v[2]) as Vec;
+    // First round the hat's own axis, then towards the viewer, who stands `far` mm away.
+    const turn: Turn = [[cy, 0, sy], [sx * sy, cx, -sx * cy], [-cx * sy, sx, cx * cy]];
     const far = 1100;
     const half = room / 2 / zoom;
     const [ax, ay] = [w > h ? half * (w / h) : half, w > h ? half : half * (h / w)];
-    const [near, end] = [far - 260, far + 260];
-    // Screen = turned point, seen from `far` mm away, with (x, y) in the middle.
-    const row = (k: number) => [M[k][0], M[k][1], M[k][2]];
-    const [X, Y, Z] = [row(0), row(1), row(2)];
-    const [d1, d2] = [(end + near) / (end - near), (-2 * end * near) / (end - near)];
-    const view = new Float32Array(16);
-    for (let k = 0; k < 3; k++) {
-      view[k * 4] = (X[k] * far) / ax;
-      view[k * 4 + 1] = (Y[k] * far) / ay;
-      view[k * 4 + 2] = -Z[k] * d1;
-      view[k * 4 + 3] = -Z[k];
-    }
-    view[12] = (-x * far) / ax;
-    view[13] = (-y * far) / ay;
-    view[14] = far * d1 + d2;
-    view[15] = far;
-
-    gl.viewport(0, 0, w, h);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.clear();
 
     gl.enable(gl.BLEND);
     gl.depthMask(false);
@@ -362,21 +369,70 @@ export class HatView {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
+    this.paint({ turn, at: [-x, -y, -far], lens: [far / ax, far / ay], near: far - 260, far: far + 260, dots: Math.min(w, h) / room * zoom });
+  }
+
+  /** Draws the camera's picture with the hat in it. `head` is where the head is, in mm, or nothing if there is none. */
+  wear(video: HTMLVideoElement, head: Worn | undefined, light: { gain: number[]; from: number }) {
+    const { gl, canvas } = this;
+    const mirror = (this.mirror ??= new Mirror(gl));
+    // The camera's picture fills the canvas; what does not fit is cut off evenly.
+    const [vw, vh, w, h] = [video.videoWidth, video.videoHeight, canvas.width, canvas.height];
+    const fit = Math.max(w / vw, h / vh);
+    const [cx, cy] = [(vw * fit) / w, (vh * fit) / h];
+    this.clear();
+    mirror.picture(video, cx, cy);
+    if (!head) return;
+    const lens: [number, number] = [(FOCUS * cx * vh) / vw, FOCUS * cy];
+    const shot = { lens, near: 60, far: 3000 };
+    mirror.head(this.view({ ...shot, turn: head.head, at: head.headAt }));
+    const from = this.lights[0].from;
+    this.lights[0].from = unit([light.from, WINDOW.from[1], WINDOW.from[2]]);
+    this.paint({ ...shot, turn: head.turn, at: head.at, dots: (lens[1] * h) / 2 / -head.at[2], gain: light.gain });
+    this.lights[0].from = from;
+  }
+
+  private clear() {
+    const { gl, canvas } = this;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
+
+  /** From a place turned and moved in front of the viewer, who looks down -z, to the screen. */
+  private view({ turn, at, lens, near, far }: Shot) {
+    const [d1, d2] = [(far + near) / (far - near), (-2 * far * near) / (far - near)];
+    const view = new Float32Array(16);
+    for (let k = 0; k < 4; k++) {
+      const [X, Y, Z] = k < 3 ? [turn[0][k], turn[1][k], turn[2][k]] : at;
+      view.set([X * lens[0], Y * lens[1], -Z * d1 + (k < 3 ? 0 : d2), -Z], k * 4);
+    }
+    return view;
+  }
+
+  private paint({ dots, gain = [1, 1, 1], ...shot }: Shot & { dots: number; gain?: number[] }) {
+    const { gl } = this;
+    const M = shot.turn;
+    // The turn can also make the hat larger, which must not touch directions.
+    const size = Math.hypot(M[0][0], M[1][0], M[2][0]);
+    const back = (v: Vec) => [0, 1, 2].map((k) => (M[0][k] * v[0] + M[1][k] * v[1] + M[2][k] * v[2]) / size) as Vec;
+    const view = this.view(shot);
     const sets = [0, 1, 2, 3].map(() => new Float32Array(16));
     this.lights.forEach(({ band, from, color }, n) => {
       patterns(back(from)).forEach((v, k) => {
         const c = band[BAND[k]] * v;
         if (n === 0) sets[0][k] += c;
-        else for (let rgb = 0; rgb < 3; rgb++) sets[1 + rgb][k] += c * color[rgb];
+        else for (let rgb = 0; rgb < 3; rgb++) sets[1 + rgb][k] += c * color[rgb] * gain[rgb];
       });
     });
-    const eye = back([x, y, far]);
+    const eye = back(shot.at.map((v) => -v / size) as Vec);
     const key = back(this.lights[0].from);
     const fill = back(unit([0.2, 0.7, 0.5]));
     const set = (p: WebGLProgram) => {
       gl.useProgram(p);
       gl.uniformMatrix4fv(this.spot(p, "uView"), false, view);
       ["uKey", "uFillR", "uFillG", "uFillB"].forEach((name, n) => gl.uniform4fv(this.spot(p, name), sets[n]));
+      gl.uniform3fv(this.spot(p, "uKeyColor"), WINDOW.color.map((c, k) => c * gain[k]));
       gl.uniform3fv(this.spot(p, "uEye"), eye);
       gl.uniform3fv(this.spot(p, "uKeyDir"), key);
       gl.uniform3fv(this.spot(p, "uFillDir"), fill);
@@ -387,7 +443,7 @@ export class HatView {
     gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0, 1);
     set(this.thread);
     // Too small to tell apart, threads would only flicker.
-    gl.uniform1f(this.spot(this.thread, "uNear"), clamp((Math.min(w, h) / room) * zoom * 0.17 - 1));
+    gl.uniform1f(this.spot(this.thread, "uNear"), clamp(dots * 0.17 - 1));
     gl.bindVertexArray(this.vaos[1]);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 9 * 6 * 6, this.threads);
     gl.useProgram(this.felt);
@@ -397,6 +453,7 @@ export class HatView {
     gl.uniform1f(this.spot(this.felt, "uLayers"), LAYERS);
     gl.drawElementsInstanced(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0, LAYERS);
     gl.depthMask(true);
+    gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
 

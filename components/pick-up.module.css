@@ -37,6 +37,8 @@
 
 .stage canvas {
   animation: arrive 0.4s both;
+  /* Close up, the wool fades into the page instead of ending in a straight edge. */
+  mask-image: linear-gradient(transparent, #000 56px calc(100% - 56px), transparent);
 }
 
 .stage[data-live] img {
@@ -77,13 +79,12 @@
   font: var(--t-lead);
 }
 
-.room {
+.try {
   display: grid;
   gap: 12px;
-  min-height: 84px;
 }
 
-.room p {
+.try > p {
   color: var(--brown);
   font: var(--t-small);
   text-align: center;
@@ -126,6 +127,11 @@
     margin: 0 24px 0 calc(var(--edge) * -1);
   }
 
+  .stage canvas {
+    mask-image: linear-gradient(transparent, #000 72px calc(100% - 72px), transparent), linear-gradient(to left, transparent, #000 96px);
+    mask-composite: intersect;
+  }
+
   .words {
     grid-column: 9 / 13;
     align-self: start;
@@ -139,15 +145,8 @@
     grid-column: 9 / 13;
   }
 
-  .room p {
+  .try > p {
     text-align: left;
-  }
-
-  .room:has(img[width]) {
-    grid-template-columns: 96px minmax(0, 24em);
-    align-items: center;
-    gap: 20px;
-    min-height: 96px;
   }
 }
 

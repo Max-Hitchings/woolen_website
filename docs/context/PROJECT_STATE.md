@@ -22,7 +22,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The root layout now wraps the global Meta Pixel client component in a React `Suspense` boundary so Next.js 16 can prerender `/_not-found` without `useSearchParams()` causing a CSR bailout build error.
 - Next.js development config explicitly allows requests from `192.168.0.15` via `allowedDevOrigins`, supporting LAN-based local testing against the dev server.
 - The opening and the closing shot are one continuous scroll on every device: nothing snaps, and the picture rests wherever the page rests. Reduced motion and unsupported browsers get a captioned still for every stop.
-- "Pick it up" on the homepage draws the hat live, from its pattern. Visitors turn it, look closer at the brim, thread and inside, and on a phone place it in their room at its real size. Without WebGL 2 a still picture stands in.
+- "Pick it up" on the homepage draws the hat live, from its pattern. Visitors turn it, look closer at the brim, thread and inside, and try it on: the front camera's picture with the hat on their own head, which they can save. Without WebGL 2 a still picture stands in.
 - Every page shares one header, footer, waitlist form and join dialog.
 
 ## Placeholder / Incomplete

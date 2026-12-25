@@ -1,9 +1,9 @@
 # Recent Decisions
 
 ## 2026-12-25
-- Change: Added "Pick it up" to the homepage: the hat drawn live in 3D, which visitors turn by hand, look at up close, and place in their own room at its real size through the phone's camera.
-- Why: Nobody can handle the hat before launch. This lets them see every side of it and its true size, which no picture can show. Max asked for something ambitious to come back to.
-- Follow-up: It adds no new product facts; the figures are the ones already on the page. If the pattern changes, rebuild the files with the `live_*.py` scripts.
+- Change: Added "Pick it up" to the homepage: the hat drawn live in 3D, which visitors turn by hand, look at up close, and try on through their front camera.
+- Why: Nobody can handle the hat before launch. Max asked for something ambitious, and then for visitors to see it on their own head instead of in their room.
+- Follow-up: It adds no new product facts; the figures are the ones already on the page. The hat is drawn 8% larger on a head, to go over hair, so do not call the try-on life size. If the pattern changes, rebuild the files with the `live_*.py` scripts.
 
 - Change: Removed files the site no longer uses: the March photos in `public/images/`, the first setup guide, the first design reference and its Figma screenshot, `lib/utils.ts`, and the `clsx` and `tailwind-merge` packages.
 - Why: The rebuilt homepage and supporting pages use none of them, and the photos were still being published with the site.

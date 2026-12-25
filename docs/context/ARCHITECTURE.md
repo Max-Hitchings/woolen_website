@@ -18,7 +18,7 @@ The homepage is assembled in `app/page.tsx`:
 - `site-header.tsx` - the one header for every page, with the phone menu
 - `hero.tsx` - the opening: one shot with five moments (intro, wool, brim, thread, heat)
 - `home-body.tsx` - actual size, product with the main waitlist form, questions, founders, quote
-- `pick-up.tsx` - the live hat, between actual size and product; `room-link.tsx` opens it in the phone's camera
+- `pick-up.tsx` - the live hat, between actual size and product; `try-on.tsx` puts it on the visitor's head in a full-screen mirror
 - `closing.tsx` - the opening shot played backwards, ending on a second waitlist form
 - `site-footer.tsx` - the one footer; the source for the temperatures is in `source.tsx`
 
@@ -50,8 +50,9 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - Android: the header sets `theme-color`, so Chrome's bars follow the picture. The strips in `lib/strips.ts` are for iPhone only.
 - The live hat is separate from the films. `lib/hat-view.ts` draws it with WebGL and is fetched, with 0.3 MB of data from `public/hat/`, only when the section is about a screen away. `lib/hat-model.ts` unfolds the shape from a stored quarter. Light is stored per point as 16 numbers (how much of the sky it sees, and what the wool passes on), so shadows and the glow inside stay right as it turns. It draws only while something moves, and lowers its resolution if frames come late.
 - An upright swipe on the live hat scrolls the page; a sideways one turns it. Keep `touch-action: pan-y`.
-- `public/hat/woolen-sauna-hat.usdz` is for Apple's camera view and `.glb` for Android's. Both are in real metres. The code for desktop visitors, `code.svg`, opens `https://www.wearwoolen.com/#pick-up`.
-- To rebuild the live hat after a change to its pattern: `live_tile.py`, `live_hat.py`, then `live_room.py` in `render/scripts/`. They need no graphics card and take about two minutes.
+- Try it on: `lib/face.ts` finds the head with MediaPipe's face landmarker and says where the hat sits (`FIT`), `HatView.wear` draws the camera's picture with the hat in it, and `lib/mirror.ts` holds an average head that hides what is behind it. The picture is mirrored but the wordmark still reads. The hat's light follows the room's brightness and the lit side of the face.
+- Everything about the face stays in the page: the engine is copied from `node_modules` to `public/try/engine/` before every build, the model is `public/try/face.task`, and no picture is uploaded. The page says so, so keep `@mediapipe/tasks-vision` at 0.10.21: from 1.x on it reports how it is used to Google. The 7 MB are fetched only after "Try it on" is tapped.
+- To rebuild the live hat after a change to its pattern: `live_tile.py`, then `live_hat.py` in `render/scripts/`. They need no graphics card and take about a minute.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow

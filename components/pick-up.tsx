@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { HatView, Pose } from "@/lib/hat-view";
 import { clamp, lerp, onScroll } from "@/lib/scroll";
-import RoomLink from "./room-link";
+import TryOn from "./try-on";
 import s from "./pick-up.module.css";
 
 /** The sides worth a closer look. The first is the whole hat, which turns as the page passes. */
 const VIEWS: { name: string; text: string; pose: Pose }[] = [
   { name: "Whole", text: "Drag to turn it.", pose: { yaw: 0, pitch: 0.12, zoom: 1, x: 0, y: -8 } },
-  { name: "Brim", text: "Folded under and stitched all the way round.", pose: { yaw: 0.5, pitch: 0.34, zoom: 2.7, x: 6, y: -52 } },
+  { name: "Brim", text: "Folded under and stitched all the way round.", pose: { yaw: 1, pitch: 0.34, zoom: 2.7, x: 0, y: -52 } },
   { name: "Thread", text: "Embroidered in thread matched to the wool.", pose: { yaw: 0, pitch: 0.1, zoom: 5.2, x: 0, y: -44 } },
   { name: "Inside", text: "57 cm round, 7 cm below the crown.", pose: { yaw: -0.35, pitch: -0.74, zoom: 0.98, x: 0, y: -4 } },
 ];
@@ -45,7 +45,8 @@ export default function PickUp() {
     const speed: Pose = { yaw: 0, pitch: 0, zoom: 0, x: 0, y: 0 };
     /** Someone has taken hold of it, so it no longer follows the page. */
     let held = false;
-    let finger: { id: number; x: number; y: number; at: number } | undefined;
+    /** The finger or mouse on it. An upright swipe never turns the hat, so a finger has to move across first. */
+    let finger: { id: number; x: number; y: number; at: number; holds: boolean } | undefined;
 
     const frame = (now: number) => {
       raf = 0;
@@ -65,7 +66,7 @@ export default function PickUp() {
         const dt = Math.min(left, 0.008);
         left -= dt;
         for (const k of KEYS) {
-          const w = finger ? 34 : k === "zoom" ? 5.2 : 5.6;
+          const w = finger?.holds ? 34 : k === "zoom" ? 5.2 : 5.6;
           speed[k] += (w * w * (goal[k] - pose[k]) - 2 * w * speed[k]) * dt;
           pose[k] += speed[k] * dt;
         }
@@ -120,15 +121,15 @@ export default function PickUp() {
 
     const down = (e: PointerEvent) => {
       if (!hat || finger || e.button) return;
-      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, holds: false };
       if (e.pointerType === "mouse") box.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
       if (e.pointerId !== finger?.id) return;
-      if (!held) {
-        // The page keeps an upright swipe; only one across the hat takes hold of it.
-        if (Math.abs(e.clientX - finger.x) < 4) return;
-        held = true;
+      if (!finger.holds) {
+        const [dx, dy] = [Math.abs(e.clientX - finger.x), Math.abs(e.clientY - finger.y)];
+        if (Math.max(dx, dy) < 4 || (e.pointerType !== "mouse" && dx < dy)) return;
+        finger.holds = held = true;
         Object.assign(goal, pose);
       }
       box.dataset.held = "";
@@ -142,7 +143,7 @@ export default function PickUp() {
     const up = (e: PointerEvent) => {
       if (e.pointerId !== finger?.id) return;
       // Let go while turning, and it turns on a little.
-      if (held && e.type === "pointerup" && e.timeStamp - finger.at < 80 && !reduced.matches) goal.yaw = pose.yaw + clamp(speed.yaw, -14, 14) * 0.36;
+      if (finger.holds && e.type === "pointerup" && e.timeStamp - finger.at < 80 && !reduced.matches) goal.yaw = pose.yaw + clamp(speed.yaw, -14, 14) * 0.2;
       finger = undefined;
       delete box.dataset.held;
       run();
@@ -162,14 +163,19 @@ export default function PickUp() {
       loading = true;
       try {
         const { fetchHat, HatView } = await import("@/lib/hat-view");
-        const parts = await fetchHat(signal);
+        const parts = await fetchHat();
         if (signal.aborted) return;
         canvas = document.createElement("canvas");
         dots = Math.min(devicePixelRatio, 3, Math.sqrt(2.4e6 / (box.clientWidth * box.clientHeight)));
         size();
-        hat = new HatView(canvas, parts);
+        const made = await HatView.start(canvas, parts);
+        if (signal.aborted) return made.destroy();
+        hat = made;
         canvas.addEventListener("webglcontextlost", drop, { once: true });
         box.append(canvas);
+        // It appears as the page would have it by now, without swinging there.
+        follow();
+        Object.assign(pose, goal);
         run();
       } catch (e) {
         // The still picture stays.
@@ -180,7 +186,7 @@ export default function PickUp() {
       }
     };
 
-    const near = new IntersectionObserver(([e]) => e.isIntersecting && void load(), { rootMargin: "120%" });
+    const near = new IntersectionObserver(([e]) => e.isIntersecting && void load(), { rootMargin: "200%" });
     const seen = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
       follow();
@@ -240,7 +246,7 @@ export default function PickUp() {
         <p className={s.text} aria-live="polite">
           {VIEWS[view].text}
         </p>
-        <RoomLink />
+        <TryOn />
       </div>
     </section>
   );

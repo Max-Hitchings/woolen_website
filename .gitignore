@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local agent settings
 .claude/settings.local.json
+
+# copied from node_modules before every build
+/public/try/engine/
