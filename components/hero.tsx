@@ -1,22 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { canPlayFilm, HeroFilm } from "@/lib/hero-film";
-import { hatAt } from "@/lib/return-path";
+import { canPlayFilm, EARLY, FORMATS, WIDE } from "@/lib/films";
+import { FilmPlayer, readAhead } from "@/lib/film-player";
+import { dress, gather, type Stage } from "@/lib/opening";
+import { clamp, ease, lerp, onScroll, put } from "@/lib/scroll";
+import { Strips } from "@/lib/strips";
 import JoinButton from "./join-button";
-import s from "./home.module.css";
+import s from "./opening.module.css";
 
 /**
- * The opening is one shot from two films. Shot time runs 0..1 through the hero
- * film and 1..2 through the return, which starts on the hero's last frame.
+ * The opening is one shot with five places to stop. Scrolling moves from one to
+ * the next; the picture travels after it at a pace that can be followed, and the
+ * words of each place stay for as long as the reader does.
  */
+const BEATS = [
+  { id: "intro" },
+  { id: "wool", text: "100% merino wool, five millimetres thick." },
+  { id: "brim", text: "The brim is folded under and stitched all the way round." },
+  { id: "thread", text: "Embroidered in thread matched to the wool." },
+  { id: "heat" },
+] as const;
+const LAST = BEATS.length - 1;
 
-/** Captions are timed in shot time, so they always match what is on screen. */
-const CAPTIONS = [
-  { from: 0.3, to: 0.43, text: "100% merino wool, five millimetres thick." },
-  { from: 0.47, to: 0.62, text: "The brim is folded under and stitched all the way round." },
-  { from: 0.9, to: 1.07, text: "Embroidered in thread matched to the wool." },
-];
+/** Frame of the shot at every stop, and the end. */
+const STOPS = { phone: [0, 40, 72, 178, 254, 274], wide: [0, 32, 64, 140, 188, 208] };
+/** Shot time of every stop, for the stills. */
+const TIMES = [0, 0.32, 0.525, 1, 1.845];
+/** Least seconds from each stop to the next. */
+const PACE = [0.65, 0.5, 1, 0.85, 0.45];
 
 /** Degrees at the head and on the bench. Both warm up from room temperature. */
 const HEAT = [
@@ -24,337 +36,334 @@ const HEAT = [
   { label: "On the bench", to: 77 },
 ];
 const ROOM = 20;
+const NIGHT = [26, 17, 12];
 const CREAM = [245, 240, 235];
-const NIGHT = [27, 15, 8];
 
-/** Scroll in hundredths of a screen against shot time. The track is LENGTH long. */
-const MAP = [[0, 0], [470, 1], [640, 1.84], [694, 1.86], [732, 2]];
-const LENGTH = 745;
-/** Shot time of the picture that stands for the return where no film plays. */
-const RETURN_STILL = 1.845;
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => lerp(v, b[i], t));
 
-/**
- * Safari on iPhone colours the areas behind the Dynamic Island and the toolbar
- * from the fixed element at each edge of the screen, but reads each element only
- * once. A new strip per colour step keeps those areas in step with the film.
- */
-class Strips {
-  private now: Partial<Record<"top" | "bottom", { el: HTMLElement; c: number[] }>> = {};
-  set(side: "top" | "bottom", c?: number[]) {
-    const was = this.now[side];
-    if (c && was && was.c.every((v, i) => Math.abs(v - c[i]) < 2)) return;
-    if (!c && !was) return;
-    delete this.now[side];
-    if (c) {
-      const el = document.createElement("div");
-      el.className = "hero-strip";
-      el.style[side] = "0";
-      el.style.backgroundColor = `rgb(${c.join(" ")})`;
-      document.body.append(el);
-      this.now[side] = { el, c };
-    }
-    was?.el.remove();
-  }
-  clear() {
-    this.set("top");
-    this.set("bottom");
-  }
-}
+// Someone who scrolls the moment the page appears should not wait for React first.
+if (typeof window !== "undefined" && window.__films && canPlayFilm())
+  readAhead(matchMedia(WIDE).matches ? FORMATS.wide : FORMATS.phone);
 
-/** Named after their content, so a cached page never meets a film it cannot read. */
-const FILMS = {
-  phone: ["/hero/iphone-3b3d502d.film", "/hero/return-iphone-2c3e75c8.film"],
-  wide: ["/hero/desktop-63588318.film", "/hero/return-desktop-0bf927b4.film"],
-};
-/** Wide screens get their own films; everything portrait gets the iPhone ones. */
-const WIDE = "(min-aspect-ratio: 1/1)";
-
-const clamp = (x: number, a = 0, b = 1) => Math.min(Math.max(x, a), b);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const ramp = (x: number, a: number, b: number) => {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-
-const shotTime = (scroll: number) => {
-  for (let i = 1; i < MAP.length; i++) {
-    const [[x0, u0], [x1, u1]] = [MAP[i - 1], MAP[i]];
-    if (scroll <= x1) return lerp(u0, u1, (scroll - x0) / (x1 - x0));
-  }
-  return 2;
-};
-
-const show = (el: HTMLElement, opacity: number, y = 0) => {
-  el.style.opacity = String(opacity);
-  el.style.visibility = opacity < 0.01 ? "hidden" : "visible";
-  el.style.translate = `0 ${y}px`;
-};
-
-/** Lays out one stage for shot time `u`; `aim` is where the scroll has got to. Returns how dark the shade is. */
-function dress(stage: HTMLElement, u: number, aim: number, light: boolean) {
-  const part = (name: string) => stage.querySelector<HTMLElement>(`[data-part="${name}"]`);
-  const wide = matchMedia(WIDE).matches;
-  const v = clamp(u - 1);
-  const w = stage.clientWidth;
-  const h = stage.clientHeight;
-  /** Height of the whole picture, which covers the stage. */
-  const ih = Math.max(w / (wide ? 16 / 9 : 1206 / 2622), h);
-  const { crown: crownAt, rest } = hatAt(v, wide);
-
-  const intro = part("intro");
-  if (intro) {
-    const out = ramp(u, 0.03, 0.115);
-    show(intro, 1 - out, -out * 18);
-  }
-  stage.querySelectorAll<HTMLElement>('[data-part="caption"]').forEach((el, i) => {
-    const { from, to } = CAPTIONS[i];
-    const inn = ramp(u, from, from + 0.035);
-    const off = ramp(u, to - 0.03, to);
-    show(el, inn * (1 - off), (1 - inn) * 14 - off * 10);
-  });
-  stage.dataset.tone = light ? "light" : "dark";
-
-  // On phones the picture slides up, first to keep the brim clear of its caption, then to frame the room.
-  const py0 = w / h > 0.625 ? 60 : 82;
-  const py1 = wide ? 50 : Math.min(50, ((rest.crown * ih - 100) / Math.max(ih - h, 1)) * 100);
-  const py = wide
-    ? 50
-    : lerp(lerp(py0, Math.min(py0 + 18, 100), ramp(u, 0.3, 0.45)), py1, ramp(v, 0.08, 0.5));
-  stage.style.setProperty("--py", `${py}%`);
-
-  // The hat ends as large as the room above the words allows, a little above the middle of it.
-  const heat = part("heat")!;
-  const copy = part("copy")!;
-  const cta = part("cta")!;
-  // On wide screens the copy rises with the push-in, clear of the brim's seam.
-  const rise = wide && h >= 600 ? 19 * ramp(u, 0.74, 0.92) * (1 - ramp(v, 0.1, 0.45)) : 0;
-  copy.style.transform = rise ? `translateY(${-rise}svh)` : "";
-  const crown = ((h - ih) * py) / 100 + crownAt * ih;
-  const tall = (rest.brim - rest.crown) * ih;
-  const foot =
-    copy.offsetHeight - parseFloat(getComputedStyle(copy).paddingBottom) - cta.offsetHeight - heat.offsetHeight;
-  const room = foot - 64;
-  const zoom = wide ? 1.24 : clamp((room - 56) / tall, 1, 1.42);
-  const hatX = wide ? (w - (ih * 16) / 9) * 0.62 + ((ih * 16) / 9) * 0.664 : w / 2;
-  const grow = ramp(v, 0.34, 0.8);
-  const goal = wide ? (h - tall * zoom) * 0.36 : 64 + (room - tall * zoom) * 0.46;
-  const end = ((h - ih) * py1) / 100 + rest.crown * ih;
-  const scale = 1 + (zoom - 1) * grow;
-  // Never so far down that the picture's top edge comes into view.
-  const dy = Math.min(clamp(goal - end, -end, Math.max(0, end * (zoom - 1))) * grow, crown * (scale - 1));
-  // And the brim is lifted clear of its caption; the film's own cream shows below it.
-  const lift = wide ? 0 : 30 * ramp(u, 0.4, 0.47) * (1 - ramp(u, 0.63, 0.72));
-  const move = grow
-    ? `translateY(${dy}px) scale(${scale})`
-    : lift
-      ? `translateY(${-lift}px)`
-      : "none";
-  stage.querySelectorAll<HTMLElement>(".hero-picture").forEach((el) => {
-    el.style.transformOrigin = `${hatX}px ${crown}px`;
-    el.style.transform = move;
-  });
-  stage.style.background = lift ? "#f0ece7" : "";
-
-  const gone = 1 - ramp(v, 0.86, 0.885);
-  const words = ramp(v, 0.5, 0.6);
-  show(heat, words * gone, (1 - words) * 14);
-  // Both arrive together, the air at your head always ahead.
-  const warm = ramp(v, 0.55, 0.83);
-  heat.querySelectorAll("b").forEach((el, i) => {
-    const now = String(Math.round(lerp(ROOM, HEAT[i].to, warm)));
-    if (el.textContent !== now) el.textContent = now;
-  });
-  const shade = ramp(v, 0.42, 0.58) * gone;
-  part("shade")!.style.opacity = String(shade);
-  show(cta, Math.min(1 - ramp(v, 0.86, 0.9), 1 - ramp(aim - 1, 0.88, 0.95)));
-  return shade;
-}
-
-function Heat() {
-  return (
-    <div data-part="heat" className={s.heat}>
-      <h2>It is hotter where your head is.</h2>
-      <dl>
-        {HEAT.map(({ label, to }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              <span className="sr-only">{to}°C</span>
-              <b aria-hidden="true" className="font-light">{to}</b>
-              <i aria-hidden="true">°C</i>
-            </dd>
+function Words({ beat, alone }: { beat: number; alone?: boolean }) {
+  const on = beat === 0 || alone ? "" : undefined;
+  const { id } = BEATS[beat];
+  if (id === "intro")
+    return (
+      <div data-part="intro" data-beat={beat} data-on={on} className={s.intro}>
+        <div data-part="floor" className={s.floor} />
+        <div>
+          <h1>
+            Made for
+            <br />
+            modern rituals
+          </h1>
+          <p>The merino wool sauna hat. Protect your hair, skin and health. Extend every session.</p>
+          <div className={s.cta}>
+            <JoinButton />
           </div>
-        ))}
-      </dl>
-    </div>
+        </div>
+      </div>
+    );
+  if (id === "heat")
+    return (
+      <div data-part="heat" data-beat={beat} data-on={on} className={s.heat}>
+        <div data-part="floor" className={s.floor} />
+        <div>
+          <h2>It is hotter where your head is.</h2>
+          <dl>
+            {HEAT.map(({ label, to }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <span className="sr-only">{to}°C</span>
+                  <b aria-hidden="true">{to}</b>
+                  <i aria-hidden="true">°C</i>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    );
+  return (
+    <p data-beat={beat} data-on={on} className={s.caption}>
+      {"text" in BEATS[beat] && BEATS[beat].text}
+    </p>
   );
 }
 
 export default function Hero() {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const second = useRef<HTMLDivElement>(null);
-  const first = useRef<HTMLCanvasElement>(null);
-  const next = useRef<HTMLCanvasElement>(null);
-  const veil = useRef<HTMLDivElement>(null);
+  const film = useRef<HTMLDivElement>(null);
+  const free = useRef<HTMLDivElement>(null);
   const [still, setStill] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const [tr, st] = [track.current!, stage.current!];
     const wide = matchMedia(WIDE);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
+    const snaps = matchMedia("(hover: none) and (pointer: coarse) and (max-aspect-ratio: 1/1)");
     const strips = new Strips();
-    let hero: HeroFilm | undefined;
-    let back: HeroFilm | undefined;
-    /** The film on screen. */
-    let film: HeroFilm | undefined;
+    const words = [...st.querySelectorAll<HTMLElement>("[data-beat]")];
+    const degrees = [...st.querySelectorAll<HTMLElement>("b")];
+
+    let player: FilmPlayer | undefined;
+    let set: Stage;
+    let stops = STOPS.phone;
+    /** Pixels from one stop to the next, all of the track's travel, and its bottom edge. */
+    let [step, travel, bottom] = [1, 1, 1];
+    let y = window.scrollY;
+    /** The stop the scroll is at, or -1 while the page slides over the end. */
+    let beat = 0;
+    let since = 0;
+    let quiet = true;
+    let settle = 0;
     let raf = 0;
     let last = 0;
-    let aim = 0;
-    let onScreen = false;
-    let veiled = false;
-    let edge: { top: number[]; end: number[] } | undefined;
+    let warm = 0;
+    let onScreen = true;
+    let asked = false;
+    /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
+    let from = 0;
+    let end = NIGHT;
+    let top = NIGHT;
 
-    /** Everything that follows the scroll itself rather than the film. */
-    const follow = () => {
-      const box = track.current!.getBoundingClientRect();
-      const travel = box.height - stage.current!.offsetHeight;
-      if (hero) aim = shotTime(clamp(-box.top / Math.max(travel, 1)) * LENGTH);
-      // The body slides over the end of the shot, so its seam waits for the picture to clear.
-      track.current!.parentElement!.style.setProperty("--seam", String(hero ? ramp(aim, 1.945, 1.985) : 1));
-      const over = box.bottom > 36;
-      const tone = !over ? undefined : veiled || stage.current!.dataset.tone === "light" ? "light" : "dark";
-      if (tone) root.dataset.hero = tone;
-      else delete root.dataset.hero;
-      track.current!.toggleAttribute("data-passed", !over || veiled);
-      if (edge && phone.matches && !veiled) {
-        // The body fades in over the last of the picture, and the lower strip with it.
-        const vh = window.innerHeight;
-        const covered = clamp((vh * 1.4 - box.bottom) / (vh * 0.4));
-        strips.set("top", over ? edge.top : undefined);
-        strips.set("bottom", covered < 1 ? edge.end.map((c, i) => Math.round(lerp(c, CREAM[i], covered))) : undefined);
-      } else strips.clear();
+    const measure = () => {
+      const format = wide.matches ? FORMATS.wide : FORMATS.phone;
+      stops = wide.matches ? STOPS.wide : STOPS.phone;
+      const at = tr.getBoundingClientRect().top + window.scrollY;
+      const marks = tr.querySelectorAll<HTMLElement>("[data-mark]");
+      step = marks[1].offsetTop - marks[0].offsetTop || 1;
+      bottom = at + tr.offsetHeight;
+      travel = tr.offsetHeight - st.offsetHeight;
+      set = gather(st, format);
+      const rest = free.current!;
+      put(rest, "height", `${Math.max(root.scrollHeight - (at + rest.offsetTop), 0)}px`);
+      if (player) player.resized = true;
+      else if (tr.dataset.still !== undefined)
+        tr.querySelectorAll<HTMLElement>("[data-scene]").forEach((el) =>
+          dress(gather(el, format), TIMES[Number(el.dataset.scene)]),
+        );
+    };
+
+    /** Where in the shot the scroll asks to be. */
+    const aim = () => {
+      const pos = clamp(y / step, 0, LAST);
+      const over = y - LAST * step;
+      if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - LAST * step) - 0.1) / 0.6)));
+      // Once the scroll rests, so does the picture: at a stop, never on the way.
+      if (quiet) return stops[Math.max(beat, 0)];
+      const i = Math.min(Math.floor(pos), LAST - 1);
+      return lerp(stops[i], stops[i + 1], ease(clamp((pos - i - 0.2) / 0.6)));
+    };
+
+    const say = (now: number) => {
+      const from = player?.live ? player.x : stops[Math.max(beat, 0)];
+      const gap = Math.abs(stops[beat] - (stops[from < stops[beat] ? beat - 1 : beat + 1] ?? stops[beat]));
+      // Words never wait long for the picture, except where the hat would still be behind them.
+      const limit = beat === LAST ? 1800 : 900;
+      const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * (beat === LAST ? 0.28 : 0.35) || now - since > limit);
+      let changed = false;
+      for (const el of words) {
+        const on = there && Number(el.dataset.beat) === beat;
+        if (on !== el.hasAttribute("data-on")) {
+          el.toggleAttribute("data-on", on);
+          changed = true;
+        }
+      }
+      if (changed) root.toggleAttribute("data-intro", words[0].hasAttribute("data-on"));
+      return beat < 0 || there;
+    };
+
+    /** The colours around the picture: header, areas behind the iPhone's own bars. */
+    const surround = () => {
+      const over = bottom - y > 36;
+      const tone = st.dataset.tone;
+      if (over && tone !== root.dataset.hero) root.dataset.hero = tone;
+      else if (!over && root.dataset.hero && !root.hasAttribute("data-closing")) delete root.dataset.hero;
+      tr.toggleAttribute("data-passed", !over);
+      if (!player || !phone.matches) return strips.clear();
+      // The body fades in over the last of the picture, and the lower strip with it.
+      const vh = window.innerHeight;
+      const covered = clamp((vh * 1.4 - (bottom - y)) / (vh * 0.4));
+      strips.set("top", over ? top : undefined);
+      strips.set("bottom", covered < 1 ? mix(end, CREAM, covered) : undefined);
     };
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      const dt = Math.min((now - last) / 1000, 0.05);
+      raf = 0;
+      const dt = clamp((now - last) / 1000, 0, 0.1);
       last = now;
-      follow();
-      if (!hero) return;
-      // The last frame of one film is the first of the other, so the change cannot be seen.
-      if (film !== back || !back) {
-        hero.tick(Math.min(aim, 1), dt);
-        back?.tick(1, dt);
-        if (aim > 1 && hero.u > 0.9995 && back?.live) film = back;
-      } else {
-        back.tick(Math.max(aim, 1), dt);
-        hero.tick(1, dt);
-        if (aim < 1 && back.u < 1.002) film = hero;
+      let busy = false;
+      if (player) {
+        const target = aim();
+        // Far behind, it passes the stops between more quickly, but it always passes them.
+        const place = (x: number) => {
+          const i = Math.max(stops.findIndex((v) => v >= x), 1);
+          return i - 1 + (x - stops[i - 1]) / (stops[i] - stops[i - 1]);
+        };
+        const x = Math.max(player.x, 0);
+        const behind = Math.abs(place(target) - place(x));
+        const i = Math.min(Math.floor(place(x)), LAST);
+        const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
+        busy = player.tick(target, dt, cap, from);
+        if (player.live) {
+          film.current!.dataset.on = "";
+          const u = player.timeAt(player.x);
+          const dark = dress(set, u);
+          const e = player.edges();
+          const tone = e.light ? "light" : "dark";
+          if (st.dataset.tone !== tone) st.dataset.tone = tone;
+          // In the dark room both ends are the night the page starts from.
+          const own = clamp((Math.max(e.top[1], e.end[1]) - 90) / 90);
+          top = mix(NIGHT, e.top, own);
+          end = mix(mix(NIGHT, e.end, own), NIGHT, dark);
+          put(tr, "--edge-top", `rgb(${top.map((c) => 2 * Math.round(c / 2)).join(" ")})`);
+          put(tr, "--edge-end", `rgb(${end.map((c) => 2 * Math.round(c / 2)).join(" ")})`);
+        }
       }
-      if (!film?.live) return;
-      const returning = film === back;
-      first.current!.style.opacity = "1";
-      next.current!.style.opacity = returning ? "1" : "0";
-      const u = returning ? Math.max(film.u, 1) : film.u;
-      const { top, end, light } = film.edges();
-      // A scroll that outruns the return meets plain cream instead of a hat left behind.
-      veiled = aim > 1.93 && u < 1.84;
-      veil.current!.toggleAttribute("data-on", veiled);
-      const shade = dress(stage.current!, u, aim, light);
-      edge = { top, end: end.map((c, i) => Math.round(lerp(c, NIGHT[i], shade))) };
-      track.current!.style.setProperty("--edge-top", `rgb(${edge.top.join(" ")})`);
-      track.current!.style.setProperty("--edge-end", `rgb(${edge.end.join(" ")})`);
+      const said = say(now);
+      if (words[LAST].hasAttribute("data-on") && warm < 1) {
+        warm = Math.min(warm + dt / 1.1, 1);
+        degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - warm) ** 3)))));
+        busy ||= warm < 1;
+      }
+      surround();
+      if (busy || !said) run();
     };
-
+    const run = () => {
+      if (raf || !onScreen || document.hidden) return;
+      if (performance.now() - last > 100) last = performance.now() - 16;
+      raf = requestAnimationFrame(frame);
+    };
     const stop = () => {
       cancelAnimationFrame(raf);
       raf = 0;
+      player?.rest();
+    };
+
+    /** On touch screens one swipe moves one stop. Past the last one the page scrolls freely. */
+    const arm = () => root.toggleAttribute("data-beats", !!player && snaps.matches && y < LAST * step - 2);
+    const rested = () => {
+      quiet = true;
+      arm();
+      run();
+    };
+    const follow = (at: number) => {
+      y = at;
+      quiet = false;
+      clearTimeout(settle);
+      settle = window.setTimeout(rested, 120);
+      const pos = y / step;
+      const was = beat;
+      const over = (y - LAST * step) / Math.max(travel - LAST * step, 1);
+      if (over > 0.12) beat = -1;
+      else if (beat < 0 || Math.abs(pos - beat) > 0.54) beat = clamp(Math.round(pos), 0, LAST);
+      if (beat !== was) since = performance.now();
+      if (!asked && y > 20) {
+        asked = true;
+        void player?.sharpen(1).catch(() => {});
+      }
+      if (onScreen) run();
+      else surround();
     };
 
     const drop = () => {
-      hero?.destroy();
-      back?.destroy();
-      hero = back = film = edge = undefined;
-      veiled = false;
-      veil.current!.removeAttribute("data-on");
-      first.current!.style.opacity = next.current!.style.opacity = "0";
-      track.current!.style.removeProperty("--edge-top");
-      track.current!.style.removeProperty("--edge-end");
+      player?.destroy();
+      player = undefined;
+      delete film.current!.dataset.on;
+      root.removeAttribute("data-beats");
+      tr.style.removeProperty("--edge-top");
+      tr.style.removeProperty("--edge-end");
     };
-
-    const layStills = () => {
-      dress(stage.current!, 0, 0, false);
-      dress(second.current!, RETURN_STILL, RETURN_STILL, false);
-    };
-
     const fallBack = () => {
-      stop();
       drop();
-      // Both stages need their size before they can be laid out.
-      track.current!.dataset.still = "true";
+      strips.clear();
+      tr.dataset.still = "";
       setStill(true);
-      layStills();
-      follow();
+      degrees.forEach((el, n) => (el.textContent = String(HEAT[n % 2].to)));
+      st.dataset.tone = "dark";
+      measure();
+      surround();
     };
-
     const start = () => {
       drop();
-      dress(stage.current!, 0, 0, false);
-      if (reduced.matches || !canPlayFilm()) return fallBack();
+      if (!canPlayFilm()) return fallBack();
+      delete tr.dataset.still;
       setStill(false);
-      const [opening, ending] = wide.matches ? FILMS.wide : FILMS.phone;
-      const mine = new HeroFilm(first.current!, opening, fallBack);
-      hero = film = mine;
-      void mine.load().then(() => {
-        if (hero !== mine) return;
-        back = new HeroFilm(next.current!, ending, fallBack);
-        void back.load();
-      });
-      if (onScreen && !raf) raf = requestAnimationFrame(frame);
+      measure();
+      const mine = new FilmPlayer(film.current!, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
+      player = mine;
+      degrees.forEach((el, n) => warm < 1 && (el.textContent = String(lerp(ROOM, HEAT[n].to, warm))));
+      set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
+      void mine.ready
+        .then(() => mine.sharpen(0))
+        .then(() => (asked ? undefined : new Promise((done) => setTimeout(done, 3000))))
+        .then(() => (player === mine ? mine.sharpen(1) : undefined))
+        .catch(() => {});
+      // The quick films arrive on their own time, so keep looking until there is a picture.
+      const wait = setInterval(() => {
+        if (player !== mine || mine.live) clearInterval(wait);
+        run();
+      }, 50);
+      follow(window.scrollY);
+      const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+      if (visit && visit.type !== "navigate") from = stops[Math.max(beat, 0)];
     };
 
-    const watch = new IntersectionObserver(([e]) => {
+    const seen = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
-      if (onScreen && hero && !raf) {
-        last = performance.now();
-        raf = requestAnimationFrame(frame);
-      } else if (!onScreen && raf) {
+      if (onScreen) run();
+      else {
         stop();
-        follow();
-        hero?.rest();
-        back?.rest();
+        // A jump down the page leaves no frame in which the words could go.
+        words.forEach((el) => el.removeAttribute("data-on"));
+        root.removeAttribute("data-intro");
       }
+      surround();
     });
-    const resize = () => {
-      if (!hero) layStills();
-    };
-    watch.observe(track.current!);
+    const hidden = () => (document.hidden ? stop() : run());
+    const sizes = new ResizeObserver(() => {
+      measure();
+      follow(window.scrollY);
+    });
+
     start();
-    follow();
+    root.toggleAttribute("data-intro", beat === 0);
+    seen.observe(tr);
+    sizes.observe(st);
+    sizes.observe(document.body);
+    const off = onScroll(follow);
+    document.addEventListener("visibilitychange", hidden);
     reduced.addEventListener("change", start);
     wide.addEventListener("change", start);
-    window.addEventListener("scroll", follow, { passive: true });
-    window.addEventListener("resize", resize);
-
     return () => {
       stop();
-      watch.disconnect();
+      off();
+      clearTimeout(settle);
+      seen.disconnect();
+      sizes.disconnect();
+      document.removeEventListener("visibilitychange", hidden);
       reduced.removeEventListener("change", start);
       wide.removeEventListener("change", start);
-      window.removeEventListener("scroll", follow);
-      window.removeEventListener("resize", resize);
-      hero?.destroy();
-      back?.destroy();
+      drop();
       strips.clear();
       delete root.dataset.hero;
+      root.removeAttribute("data-intro");
     };
   }, []);
 
   return (
-    <section ref={track} id="top" className={`hero-track relative ${s.track}`} data-still={still || undefined}>
-      <div ref={stage} data-tone="dark" className={s.stage}>
+    <section ref={track} id="top" className="hero-track" data-still={still ? "" : undefined}>
+      {BEATS.map(({ id }, i) => (
+        <div key={id} data-mark className={s.mark} style={{ top: `calc(${i} * var(--step))` }} />
+      ))}
+      <div ref={free} className={s.free} />
+      <div ref={stage} data-tone="dark" data-scene="0" className={s.stage}>
         <picture>
           <source media={WIDE} srcSet="/hero/desktop.avif" type="image/avif" />
           <source media={WIDE} srcSet="/hero/desktop.jpg" />
@@ -365,59 +374,35 @@ export default function Hero() {
             alt="The Woolen hat resting on a sauna bench in warm, low light"
             fetchPriority="high"
             decoding="sync"
-            className="hero-picture"
           />
         </picture>
-        <canvas ref={first} aria-hidden="true" className="hero-picture opacity-0" />
-        <canvas ref={next} aria-hidden="true" className="hero-picture opacity-0" />
-        <div className="hero-fade" />
-        <div data-part="shade" className={s.shade} />
-        {/* Copy is laid out in the small viewport, so Safari's toolbar never moves it. */}
-        <div data-part="copy" className={s.copy}>
-          <div className={s.lines}>
-            <div data-part="intro" className={s.intro}>
-              <h1>
-                Made for
-                <br />
-                modern rituals
-              </h1>
-              <p>The merino wool sauna hat. Protect your hair, skin and health. Extend every session.</p>
-            </div>
-            {CAPTIONS.map((c) => (
-              <p key={c.text} data-part="caption" className={s.caption}>
-                {c.text}
-              </p>
-            ))}
-            <Heat />
-          </div>
-          <div data-part="cta" className={s.cta}>
-            <JoinButton />
-          </div>
+        <script dangerouslySetInnerHTML={{ __html: EARLY }} />
+        <div ref={film} className={s.film} />
+        {/* Words are laid out in the small viewport, so Safari's toolbar never moves them. */}
+        <div className={s.copy}>
+          {BEATS.map(({ id }, i) => (
+            <Words key={id} beat={i} />
+          ))}
         </div>
-        <div ref={veil} className={s.veil} />
       </div>
 
-      {/* Reduced motion and browsers without the film get the return as a second still. */}
-      <div ref={second} data-tone="dark" className={`${s.stage} ${s.second}`}>
-        <picture>
-          <source media={WIDE} srcSet="/hero/return-desktop.webp" />
-          <img
-            src="/hero/return-iphone.webp"
-            alt="The hat held high against the sauna wall, above the bench"
-            loading="lazy"
-            className="hero-picture"
-          />
-        </picture>
-        <div data-part="shade" className={s.shade} />
-        <div data-part="copy" className={s.copy}>
-          <div className={s.lines}>
-            <Heat />
-          </div>
-          <div data-part="cta" className={s.cta}>
-            <JoinButton />
+      {/* Reduced motion and browsers without the film get a still for every stop. */}
+      {BEATS.slice(1).map(({ id }, n) => (
+        <div
+          key={id}
+          data-scene={n + 1}
+          data-tone={n + 1 === LAST ? "dark" : "light"}
+          className={`${s.stage} ${s.still}`}
+        >
+          <picture>
+            <source media={WIDE} srcSet={`/hero/still-wide-${n + 1}.webp`} />
+            <img src={`/hero/still-phone-${n + 1}.webp`} alt="" loading="lazy" />
+          </picture>
+          <div className={s.copy}>
+            <Words beat={n + 1} alone />
           </div>
         </div>
-      </div>
+      ))}
     </section>
   );
 }
