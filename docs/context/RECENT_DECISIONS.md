@@ -5,9 +5,9 @@
 - Why: On a phone, scrolling straight after the page opened missed the first animation and then jumped, because 15 MB of film had to arrive in order. The whole shot can now be drawn after 0.45 MB.
 - Follow-up: Make both versions with `render/scripts/shrink.py`; keep file names tied to content, because they are cached for a year.
 
-- Change: The temperatures stay on screen for about two screens of scroll after their stop, and on phones appear without waiting for the picture. The figures climb with the scroll and are complete 0.4 screens past the stop.
-- Why: Max found them easy to scroll past, and wants the figures to rise as the reader scrolls, quickly.
-- Follow-up: Keep `--hold` longer than a hard swipe on phones. This replaces the 2.7-screen scroll map from pull request 7.
+- Change: The temperatures have a stop of their own and stay for 0.9 screens of scroll after it (0.7 on wide screens), and on phones appear without waiting for the picture. The figures climb with the scroll and are complete 0.4 screens past the stop.
+- Why: Max found them easy to scroll past, and wants the figures to rise as the reader scrolls, quickly. Two screens turned out too long.
+- Follow-up: Keep the snap stop there. This replaces the 2.7-screen scroll map from pull request 7.
 
 - Change: Removed the seam that ran down the page, the waitlist bar and the framed photo; one header, footer, form, join dialog and grid now serve every page.
 - Why: The seam forced uneven margins and empty stretches. The strip and the brim photo keep the actual-size idea.

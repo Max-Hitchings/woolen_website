@@ -21,7 +21,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The root layout suppresses hydration warnings on `<body>` so extension-injected body attributes do not trigger false-positive hydration mismatch errors during development.
 - The root layout now wraps the global Meta Pixel client component in a React `Suspense` boundary so Next.js 16 can prerender `/_not-found` without `useSearchParams()` causing a CSR bailout build error.
 - Next.js development config explicitly allows requests from `192.168.0.15` via `allowedDevOrigins`, supporting LAN-based local testing against the dev server.
-- In the opening one swipe moves one stop on phones, and the temperatures stay for about two screens so they cannot be scrolled past. Reduced motion and unsupported browsers get a captioned still for every stop.
+- In the opening one swipe moves one stop on phones, and every swipe stops at the temperatures, which finish climbing and give way within the next one. Reduced motion and unsupported browsers get a captioned still for every stop.
 - Every page shares one header, footer, waitlist form and join dialog.
 
 ## Placeholder / Incomplete

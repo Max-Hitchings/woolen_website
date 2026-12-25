@@ -45,7 +45,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `lib/film-reel.ts` loads a film and resumes after a dropped connection, `lib/film-worker.ts` decodes off the main thread with WebCodecs, `lib/opening.ts` places the picture and the floors under the words, `lib/scroll.ts` is the one scroll listener. The first quick film is requested by a small inline script before React starts.
 - Fine stitching is lost in the films, so at the temperatures `still-*-4.webp` fades in over the resting picture. Render it from the same frame as the last stop, or the two will not line up.
 - Reduced motion, data saver and browsers without WebCodecs get one captioned still per stop.
-- `--step` and `--hold` in `app/globals.css` set how far apart the stops are and how long the temperatures stay. Keep `--hold` longer than a hard swipe on phones.
+- `--step` and `--hold` in `app/globals.css` set how far apart the stops are and how long the temperatures stay. On phones the snap stop is what keeps a swipe from passing the temperatures; `--hold` has to outlast the 0.4 screens in which they climb.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow
