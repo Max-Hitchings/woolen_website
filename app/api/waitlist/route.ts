@@ -69,8 +69,18 @@ async function sendMetaLeadEvent({
     }
   );
 
+  const metaResponseText = await metaResponse.text();
+
+  console.log("Meta Conversions API response:", {
+    status: metaResponse.status,
+    ok: metaResponse.ok,
+    eventId,
+    hasTestEventCode: Boolean(testEventCode),
+    body: metaResponseText,
+  });
+
   if (!metaResponse.ok) {
-    console.error("Meta Conversions API error:", metaResponse.status, await metaResponse.text());
+    console.error("Meta Conversions API error:", metaResponse.status, metaResponseText);
   }
 }
 
