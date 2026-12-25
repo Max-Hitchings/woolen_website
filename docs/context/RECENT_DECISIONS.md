@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: On folding phones the first picture always fills the screen, the words stand closer together, and the hat starts lower in the picture's height so its crown stays in view as it lifts. On every phone only the film is moved during the opening, not the still picture under it.
+- Why: The first version of the new framing shrank the picture on folded phones, which left dark margins, cut the crown while scrolling and cost frames in the Android emulator.
+- Follow-up: The starting height for folding phones is in two places, `--py` in `opening.module.css` and `py0` in `lib/opening.ts`. Keep them the same.
+
 - Change: On upright screens the first picture is framed so the whole hat, brim and embroidery included, stands in the middle of the space between the header and the headline, up to 14% larger. On folding phones the headline takes one line to make room.
 - Why: Max found the hat too hidden. On a Galaxy S22 Ultra the brim was lost in the dark behind the words, because the picture was placed by the size of the screen and not by the room the words leave.
 - Follow-up: If the words on the first screen change height, update `--words` in `opening.module.css`. Check a Galaxy at 360 pixels wide and a folded phone, which have the least room.

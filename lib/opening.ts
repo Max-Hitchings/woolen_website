@@ -32,11 +32,12 @@ export function dress(s: Stage, u: number) {
 
   // The picture slides within the stage: on phones to keep the hat in the clear part of the screen,
   // on very wide screens to keep the brim above the words.
-  const py0 = w / h > 0.625 ? 60 : 82;
+  // Folding phones have the least height, so there the hat starts lower in it and can rise without leaving it.
+  const py0 = w / h <= 0.625 ? 82 : w < 760 ? 34 : 60;
   const py1 = wide ? 50 : Math.min(50, ((rest.crown * ih - 100) / Math.max(ih - h, 1)) * 100);
   const py = wide
     ? lerp(50, 100, ramp(u, 0.74, 0.9) * (1 - ramp(v, 0.02, 0.4)))
-    : lerp(lerp(py0, Math.min(py0 + 18, 100), ramp(u, 0.3, 0.45)), py1, ramp(v, 0.08, 0.5));
+    : lerp(lerp(py0, py0 > 60 ? 100 : 78, ramp(u, 0.3, 0.45)), py1, ramp(v, 0.08, 0.5));
 
   // The hat ends as large as the room beside or above the words allows.
   const crown = ((h - ih) * py) / 100 + crownAt * ih;
@@ -53,9 +54,10 @@ export function dress(s: Stage, u: number) {
   const dy = Math.min(clamp(goal - end, -end, Math.max(0, end * (zoom - 1))) * grow, Math.max(0, crown * (scale - 1)));
   // The first screen frames the hat in CSS. That framing is let go as the hat lifts off the bench.
   put(s.stage, "--py", String(py0 / 100));
-  put(s.stage, "--open", (1 - ramp(u, 0, 0.3)).toFixed(4));
+  const open = (1 - ramp(u, 0, 0.3)).toFixed(4);
   for (const el of s.pictures) {
-    put(el, "object-position", `${wide ? 62 : 50}% ${py.toFixed(2)}%`);
+    put(el, "--open", open);
+    put(el, "object-position", `${wide ? 62 : 50}% calc(${py.toFixed(2)}% + var(--slide, 0px))`);
     put(el, "transform-origin", grow || wide ? `${hatX.toFixed(1)}px ${crown.toFixed(1)}px` : "");
     put(el, "transform", grow ? `translateY(${dy.toFixed(1)}px) scale(${scale.toFixed(4)})` : "none");
   }
