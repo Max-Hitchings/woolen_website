@@ -210,7 +210,7 @@ export default function Closing() {
                 modern rituals.
               </h2>
               <p>The Sauna Hat, £45.</p>
-              <HomeWaitlistForm id="closing-email" />
+              <HomeWaitlistForm id="closing-email" tone="dark" />
             </div>
           </div>
         </div>

@@ -83,7 +83,7 @@
 }
 
 .free {
-  top: calc(4 * var(--step) + 120svh);
+  top: calc(4 * var(--step) + var(--hold));
   height: 0;
   scroll-snap-stop: normal;
 }
@@ -137,6 +137,16 @@
   inset-block-start: -230px;
   background: linear-gradient(transparent, rgb(26 17 12 / 0.5) 90px, rgb(26 17 12 / 0.88) 170px, var(--night) 230px);
   opacity: 0;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .heat > .floor {
+    transition: opacity 0.2s;
+  }
+
+  .heat[data-on] > .floor {
+    opacity: 1 !important;
+  }
 }
 
 .still .floor {

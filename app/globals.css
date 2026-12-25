@@ -49,10 +49,6 @@
   --font-serif: var(--font-cormorant-garamond);
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   background: var(--cream);
   color: var(--charcoal);
@@ -71,16 +67,19 @@ body {
    Four steps lead from stop to stop, then the page slides over the last picture. */
 .hero-track {
   --step: 80svh;
+  /* The temperatures stay for this much longer, so no swipe carries past them. */
+  --hold: 120svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;
-  height: calc(100lvh + 4 * var(--step) + 60svh);
+  height: calc(100lvh + 4 * var(--step) + var(--hold) + 60svh);
   background-color: var(--edge-end);
 }
 
 @media (min-aspect-ratio: 1/1) {
   .hero-track {
     --step: 100svh;
+    --hold: 60svh;
   }
 }
 

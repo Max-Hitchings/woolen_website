@@ -1,9 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { trackMetaLead } from "@/lib/meta-browser";
 
 const FAILED = "Something went wrong. Please try again.";
+const KEY = "woolen-joined";
+
+/** Whether this visitor has joined, shared by every form and button and remembered between visits. */
+let joined: boolean | undefined;
+const listeners = new Set<() => void>();
+const subscribe = (f: () => void) => {
+  listeners.add(f);
+  return () => void listeners.delete(f);
+};
+const read = () => {
+  if (joined === undefined)
+    try {
+      joined = localStorage.getItem(KEY) === "1";
+    } catch {
+      joined = false;
+    }
+  return joined;
+};
+const remember = () => {
+  joined = true;
+  try {
+    localStorage.setItem(KEY, "1");
+  } catch {
+    // Private browsing: it lasts for this visit only.
+  }
+  listeners.forEach((f) => f());
+};
+
+export const useJoined = () => useSyncExternalStore(subscribe, read, () => false);
 
 /** Sends an email address to the waitlist API and reports the lead once it is accepted. */
 export function useWaitlist() {
@@ -29,6 +58,7 @@ export function useWaitlist() {
       if (res.ok) {
         trackMetaLead(eventId);
         setStatus("success");
+        remember();
       } else {
         setStatus("error");
         setMessage(data.error || FAILED);

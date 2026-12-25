@@ -3,14 +3,14 @@ import { Suspense } from "react";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
+import JoinDialog from "@/components/join-dialog";
 import MetaPixel from "@/components/meta-pixel";
 import "./globals.css";
 
 const cormorantGaramond = Cormorant_Garamond({
   variable: "--font-cormorant-garamond",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
-  style: ["normal", "italic"],
+  weight: ["300", "400"],
   display: "swap",
 });
 
@@ -55,6 +55,7 @@ export default function RootLayout({
           <MetaPixel pixelId={metaPixelId} />
         </Suspense>
         {children}
+        <JoinDialog />
         <SpeedInsights />
         <Analytics />
       </body>

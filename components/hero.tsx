@@ -116,6 +116,8 @@ export default function Hero() {
     let stops = STOPS.phone;
     /** Pixels from one stop to the next, all of the track's travel, and its bottom edge. */
     let [step, travel, bottom] = [1, 1, 1];
+    /** Where the last stop ends and the body starts to slide over it. */
+    let exit = 1;
     let y = window.scrollY;
     /** The stop the scroll is at, or -1 while the page slides over the end. */
     let beat = 0;
@@ -138,11 +140,12 @@ export default function Hero() {
       const at = tr.getBoundingClientRect().top + window.scrollY;
       const marks = tr.querySelectorAll<HTMLElement>("[data-mark]");
       step = marks[1].offsetTop - marks[0].offsetTop || 1;
+      exit = free.current!.offsetTop;
       bottom = at + tr.offsetHeight;
       travel = tr.offsetHeight - st.offsetHeight;
       set = gather(st, format);
       const rest = free.current!;
-      put(rest, "height", `${Math.max(root.scrollHeight - (at + rest.offsetTop), 0)}px`);
+      put(rest, "height", `${Math.max(root.scrollHeight - (at + exit), 0)}px`);
       if (player) player.resized = true;
       else if (tr.dataset.still !== undefined)
         tr.querySelectorAll<HTMLElement>("[data-scene]").forEach((el) =>
@@ -153,8 +156,8 @@ export default function Hero() {
     /** Where in the shot the scroll asks to be. */
     const aim = () => {
       const pos = clamp(y / step, 0, LAST);
-      const over = y - LAST * step;
-      if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - LAST * step) - 0.1) / 0.6)));
+      const over = y - exit;
+      if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - exit) - 0.1) / 0.6)));
       // Once the scroll rests, so does the picture: at a stop, never on the way.
       if (quiet) return stops[Math.max(beat, 0)];
       const i = Math.min(Math.floor(pos), LAST - 1);
@@ -164,9 +167,11 @@ export default function Hero() {
     const say = (now: number) => {
       const from = player?.live ? player.x : stops[Math.max(beat, 0)];
       const gap = Math.abs(stops[beat] - (stops[from < stops[beat] ? beat - 1 : beat + 1] ?? stops[beat]));
-      // Words never wait long for the picture, except where the hat would still be behind them.
-      const limit = beat === LAST ? 1800 : 900;
-      const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * (beat === LAST ? 0.28 : 0.35) || now - since > limit);
+      // Words never wait long for the picture. On phones the temperatures wait least, on a floor of their
+      // own; on wide screens their lines belong to the hat, so it has to be near its place.
+      const hot = beat === LAST;
+      const [near, limit] = !hot ? [0.45, 600] : wide.matches ? [0.28, 1500] : [0.75, 250];
+      const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * near || now - since > limit);
       let changed = false;
       for (const el of words) {
         const on = there && Number(el.dataset.beat) === beat;
@@ -260,7 +265,7 @@ export default function Hero() {
       settle = window.setTimeout(rested, 120);
       const pos = y / step;
       const was = beat;
-      const over = (y - LAST * step) / Math.max(travel - LAST * step, 1);
+      const over = (y - exit) / Math.max(travel - exit, 1);
       if (over > 0.12) beat = -1;
       else if (beat < 0 || Math.abs(pos - beat) > 0.54) beat = clamp(Math.round(pos), 0, LAST);
       if (beat !== was) since = performance.now();

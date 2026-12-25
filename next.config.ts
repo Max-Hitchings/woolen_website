@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     // Films are named after their content.
     { source: "/hero/:file(.*\\.film)", headers: cache("public, max-age=31536000, immutable") },
   ],
+  images: { formats: ["image/avif", "image/webp"] },
 };
 
 export default nextConfig;

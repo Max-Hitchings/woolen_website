@@ -1,41 +1,59 @@
-import Nav from "@/components/nav";
-import WaitlistSection from "@/components/waitlist-section";
-import Footer from "@/components/footer";
+import HomeWaitlistForm from "./home-waitlist-form";
+import SiteFooter from "./site-footer";
+import SiteHeader from "./site-header";
+import s from "./site.module.css";
 
 interface ContentPageShellProps {
-  sectionLabel: string;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   showWaitlist?: boolean;
 }
 
-export default function ContentPageShell({
-  sectionLabel,
-  title,
-  subtitle,
-  children,
-  showWaitlist = true,
-}: ContentPageShellProps) {
+/** The supporting pages: a title, ruled sections, the waitlist and the shared footer. */
+export default function ContentPageShell({ title, subtitle, children, showWaitlist = true }: ContentPageShellProps) {
   return (
-    <main>
-      <Nav solid />
-      <section className="bg-cream px-6 pt-28 pb-14">
-        <p className="text-[11px] font-medium tracking-[0.18em] uppercase text-warm-brown mb-4">
-          {sectionLabel}
-        </p>
-        <h1 className="font-serif text-[32px] font-normal leading-[1.15] text-charcoal mb-5">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="text-sm font-light leading-[1.7] text-warm-brown max-w-lg">
-            {subtitle}
-          </p>
+    <>
+      <SiteHeader />
+      <main className={s.page}>
+        <div className={s.head}>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {children}
+        {showWaitlist && (
+          <section id="waitlist" className={`${s.section} ${s.last}`}>
+            <h2>The Sauna Hat, £45</h2>
+            <div>
+              <HomeWaitlistForm id="waitlist-email" />
+            </div>
+          </section>
         )}
-      </section>
-      {children}
-      {showWaitlist && <WaitlistSection />}
-      <Footer />
-    </main>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+export function ContentSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className={s.section}>
+      <h2>{title}</h2>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+/** Two figures side by side, for the few numbers that carry an argument. */
+export function Figures({ items }: { items: { value: string; label: string }[] }) {
+  return (
+    <dl className={s.figures}>
+      {items.map((i) => (
+        <div key={i.label}>
+          <dt>{i.label}</dt>
+          <dd>{i.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
