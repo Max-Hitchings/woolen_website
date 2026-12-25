@@ -15,15 +15,14 @@ The repo is a Next.js App Router site with a marketing-first homepage, a small s
 
 ## Homepage Composition
 The homepage is assembled in `app/page.tsx` from focused section components in `components/`:
-- `nav.tsx`
-- `hero.tsx`
-- `education.tsx`
-- `lifestyle-benefits.tsx`
-- `product-card.tsx`
-- `trust-signals.tsx`
-- `founders-section.tsx`
-- `waitlist-section.tsx`
-- `footer.tsx`
+- `home-nav.tsx` - header plus the waitlist bar shown between the two forms
+- `hero.tsx` - the opening: one scroll-driven shot made of two films
+- `home-body.tsx` - life-size strip, buy section with the main waitlist form, founders, questions, testimonial, seam count
+- `seam.tsx` - the brim's 299 stitches running down the body at life size
+- `closing.tsx` - the opening frames played backwards, ending on a second waitlist form
+- `home-footer.tsx` - dark footer that also carries the source for the temperatures
+
+`home-waitlist-form.tsx` and `join-link.tsx` are shared between these. Their styles live in `components/home.module.css`. The section ids `product`, `waitlist` and `education` are linked to from other pages, so keep them.
 
 ## Shared Layout Patterns
 - `app/layout.tsx` defines global metadata and loads Cormorant Garamond plus DM Sans.
@@ -37,12 +36,14 @@ The homepage is assembled in `app/page.tsx` from focused section components in `
 - Tailwind utility classes are used directly in components for layout, typography, color, and spacing.
 - Brand styling emphasizes muted earth tones, large whitespace, serif-led headings, and subtle overlays.
 - Framer Motion is installed but should be used sparingly and only for subtle transitions that fit the calm visual direction.
-- The homepage hero is the exception. `components/hero.tsx` pins a full-screen stage and maps scroll position to a pre-rendered product shot in `public/hero/`. The film is named after its content, so page code and film always match. `lib/hero-film.ts` draws it with WebGL, filling in the moments between rendered frames, and `lib/hero-decoder.worker.ts` decodes it with WebCodecs off the main thread. The opening still paints first and stays for reduced motion and for browsers without WebCodecs. Upright and wide screens each have their own film and still.
+- The homepage opening is the exception. `components/hero.tsx` pins a full-screen stage and maps scroll position to two pre-rendered films in `public/hero/`: the hero film, then the return, which starts on the hero's last frame. Shot time runs 0 to 1 through the first and 1 to 2 through the second. Films are named after their content, so page code and film always match. `lib/hero-film.ts` draws them with WebGL, filling in the moments between rendered frames, and `lib/hero-decoder.worker.ts` decodes them with WebCodecs off the main thread. `lib/return-path.ts` holds where the hat is during the return, measured in the 3D scene. The opening still paints first; reduced motion and browsers without WebCodecs get one still per film instead. Upright and wide screens each have their own films and stills.
+- `components/closing.tsx` draws 35 pictures per format from `public/home/closing/` on a canvas, loaded as the reader comes near.
+- `--mm` in `components/home.module.css` is one real millimetre: exact on an iPhone, close on a typical laptop.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow
-- The primary CTAs direct users to the waitlist section on the page.
-- The waitlist form generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
+- The homepage has two waitlist forms, in the buy section and at the end; content pages use `waitlist-section.tsx`. All of them submit through `lib/use-waitlist.ts`.
+- The hook generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
 - The API validates request shape and email format, creates or reuses a Loops contact, and returns JSON success or error responses.
 - On successful or duplicate Loops responses, the API also sends a Meta Conversions API `Lead` event with the same `event_id` used by the browser event so Meta can deduplicate both signals.
 - The Meta request runs after the signup response is sent, with a 10 second timeout. Its replies and failures are logged and never change what the visitor sees; only validation and Loops failures return an error.

@@ -1,43 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { trackMetaLead } from "@/lib/meta-browser";
+import { useWaitlist } from "@/lib/use-waitlist";
 
 export default function WaitlistSection() {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-  const [message, setMessage] = useState("");
+  const { status, message, join } = useWaitlist();
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setStatus("loading");
-
-    const eventId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-    try {
-      const res = await fetch("/api/waitlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, eventId }),
-      });
-      const data = await res.json();
-
-      if (res.ok) {
-        trackMetaLead(eventId);
-        setStatus("success");
-        setMessage("You're on the list. We'll be in touch.");
-        setEmail("");
-      } else {
-        setStatus("error");
-        setMessage(data.error || "Something went wrong. Please try again.");
-      }
-    } catch {
-      setStatus("error");
-      setMessage("Something went wrong. Please try again.");
-    }
+    void join(email);
   }
 
   return (

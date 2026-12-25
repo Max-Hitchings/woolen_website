@@ -1,6 +1,14 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: Replaced the homepage sections after the hero with the "Actual Size" redesign, and extended the hero with a second film in which the hat rises from 77 to 95 degrees.
+- Why: One idea, the real hat at its real size, carries the page from the opening shot to the waitlist.
+- Follow-up: The temperatures rest on one study, cited in the footer; keep the two together.
+
+- Change: Homepage copy no longer uses the word "felt".
+- Why: Max's decision; "wool" is the plainer word. The science and materials pages keep it.
+- Follow-up: Keep new homepage copy to "wool".
+
 - Change: Moved the Meta Conversions API request to run after the waitlist response is sent, with a 10 second timeout and logged failures.
 - Why: If the request to Meta could not connect, people already added to the Loops waitlist were shown "Something went wrong", and retrying gave the same error.
 - Follow-up: Keep tracking calls out of the signup response path; look for "Meta Conversions API request failed" in the server logs if Lead events go missing.

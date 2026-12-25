@@ -1,25 +1,18 @@
-import Nav from "@/components/nav";
+import HomeNav from "@/components/home-nav";
 import Hero from "@/components/hero";
-import Education from "@/components/education";
-import LifestyleBenefits from "@/components/lifestyle-benefits";
-import ProductCard from "@/components/product-card";
-import TrustSignals from "@/components/trust-signals";
-import FoundersSection from "@/components/founders-section";
-import WaitlistSection from "@/components/waitlist-section";
-import Footer from "@/components/footer";
+import HomeBody from "@/components/home-body";
+import Closing from "@/components/closing";
+import HomeFooter from "@/components/home-footer";
+import s from "@/components/home.module.css";
 
 export default function Home() {
   return (
-    <main>
-      <Nav />
+    <main className={s.home}>
+      <HomeNav />
       <Hero />
-      <Education />
-      <LifestyleBenefits />
-      <ProductCard />
-      <TrustSignals />
-      <FoundersSection />
-      <WaitlistSection />
-      <Footer />
+      <HomeBody />
+      <Closing />
+      <HomeFooter />
     </main>
   );
 }
