@@ -68,7 +68,7 @@ body {
 .hero-track {
   --step: 80svh;
   /* The temperatures stay for this much longer, so no swipe carries past them. */
-  --hold: 120svh;
+  --hold: 200svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;

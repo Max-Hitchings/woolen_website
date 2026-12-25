@@ -169,10 +169,9 @@ export default function Hero() {
     const say = (now: number) => {
       const from = player?.live ? player.x : stops[Math.max(beat, 0)];
       const gap = Math.abs(stops[beat] - (stops[from < stops[beat] ? beat - 1 : beat + 1] ?? stops[beat]));
-      // Words never wait long for the picture. On phones the temperatures wait least, on a floor of their
-      // own; on wide screens their lines belong to the hat, so it has to be near its place.
-      const hot = beat === LAST;
-      const [near, limit] = !hot ? [0.45, 600] : wide.matches ? [0.28, 1500] : [0.75, 250];
+      // Words never wait long for the picture. On phones they have the foot of the screen to themselves; on
+      // wide screens they stand beside the hat, and the lines of the temperatures belong to it.
+      const [near, limit] = !wide.matches ? [0.75, 250] : beat === LAST ? [0.28, 1500] : [0.45, 600];
       const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * near || now - since > limit);
       let changed = false;
       for (const el of words) {
@@ -221,6 +220,9 @@ export default function Hero() {
         busy = player.tick(target, dt, cap, from);
         if (player.live) {
           film.current!.dataset.on = "";
+          // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
+          const stay = wide.matches ? 0 : clamp((y - LAST * step) / (exit - LAST * step));
+          put(film.current!, "scale", (1 + 0.08 * stay).toFixed(4));
           const u = player.timeAt(player.x);
           const dark = dress(set, u);
           const e = player.edges();
