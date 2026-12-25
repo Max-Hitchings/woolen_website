@@ -258,7 +258,8 @@ export default function Hero() {
       if (warm !== climb) {
         // A fast swipe still shows them climbing; out of sight they wait where they will be met.
         const seen = words[LAST].hasAttribute("data-on");
-        warm = seen ? warm + clamp(climb - warm, -dt / 0.45, dt / 0.45) : beat < LAST && beat >= 0 ? 0 : climb;
+        if (seen) warm += clamp(climb - warm, -dt / 0.45, dt / 0.45);
+        else if (beat !== LAST) warm = beat < 0 ? 1 : 0;
         show(warm);
         busy ||= seen && warm !== climb;
       }
