@@ -5,16 +5,19 @@ import { isAndroid } from "@/lib/scroll";
 import { openJoinDialog } from "./join-dialog";
 import s from "./pick-up.module.css";
 
-type Way = "apple" | "android" | "none";
+type Way = "apple" | "android" | "code" | "none";
 
-/** Which camera view this device has, if any. */
+/** How this device can show the hat in a room: its own camera view, or a code for the phone. */
 const way = (): Way => {
-  // Other iPhone browsers have Apple's viewer too, but do not say so.
-  const apple =
-    document.createElement("a").relList.supports?.("ar") ||
-    (/iPhone|iPad/.test(navigator.userAgent) && /CriOS|FxiOS|EdgiOS|GSA|DuckDuckGo/.test(navigator.userAgent));
+  const { userAgent } = navigator;
+  // Browsers built into other apps say they can open Apple's viewer, but cannot. Other iPhone browsers can, but do not say so.
+  const { webkit } = window as { webkit?: { messageHandlers?: unknown } };
+  const apple = webkit?.messageHandlers
+    ? /CriOS|FxiOS|EdgiOS|GSA|DuckDuckGo/.test(userAgent)
+    : document.createElement("a").relList.supports?.("ar");
   if (apple) return "apple";
-  return isAndroid() && /Android/.test(navigator.userAgent) ? "android" : "none";
+  if (isAndroid() && /Android/.test(userAgent)) return "android";
+  return matchMedia("(hover: hover)").matches ? "code" : "none";
 };
 
 /** Life size only: the hat cannot be pinched larger or smaller. */
@@ -42,7 +45,7 @@ export default function RoomLink() {
     const a = link.current;
     if (!a || kind !== "apple") return;
     // Only Safari tells the page when the button inside the camera view is tapped, so only Safari gets one.
-    if (!a.relList.supports?.("ar")) return;
+    if (/CriOS|FxiOS|EdgiOS|GSA|DuckDuckGo/.test(navigator.userAgent)) return;
     a.href = APPLE + CARD;
     const tapped = (e: Event) => (e as MessageEvent).data === "_apple_ar_quicklook_button_tapped" && openJoinDialog();
     a.addEventListener("message", tapped);
@@ -50,7 +53,8 @@ export default function RoomLink() {
   }, [kind]);
 
   if (kind === undefined) return <div className={s.room} />;
-  if (kind === "none")
+  if (kind === "none") return null;
+  if (kind === "code")
     return (
       <div className={s.room}>
         {/* eslint-disable-next-line @next/next/no-img-element */}

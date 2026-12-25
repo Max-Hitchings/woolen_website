@@ -52,8 +52,8 @@ export default function PickUp() {
       if (!hat || !canvas) return;
       const late = now - last;
       last = now;
-      // Frames that keep coming late mean fewer dots, never a stutter.
-      slow = clamp(slow + (late > 24 && late < 200 ? 1 : -0.5), 0, 12);
+      // Frames that keep coming late mean fewer dots, never a stutter. A phone saving power draws 30 a second by choice.
+      slow = clamp(slow + (late > 40 && late < 200 ? 1 : -0.5), 0, 12);
       if (slow === 12 && dots > 1) {
         dots = Math.max(1, dots * 0.75);
         slow = 0;
@@ -188,7 +188,10 @@ export default function PickUp() {
     });
     const sizes = new ResizeObserver(() => {
       size();
-      if (stale) run();
+      if (!stale || !hat) return;
+      // A canvas is emptied by its new size, so it is drawn again before anyone sees that.
+      cancelAnimationFrame(raf);
+      frame(performance.now());
     });
     near.observe(box);
     seen.observe(box);
