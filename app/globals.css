@@ -77,7 +77,7 @@ body {
   /* The close view of the stitching holds for this long. */
   --linger: 25svh;
   /* The temperatures finish climbing early in this and hold for the rest. */
-  --hold: 60svh;
+  --hold: 85svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;
