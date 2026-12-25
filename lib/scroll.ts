@@ -22,6 +22,16 @@ export function onScroll(f: Follower) {
   };
 }
 
+/**
+ * Touch screens other than Apple's. Chrome on Android ends a swipe with a snap that is
+ * fastest at its first moment and nearly over after a quarter of a second, where Safari
+ * eases into its own. A picture that keeps up with that snap lurches, so it moves by its own softer pace.
+ */
+export const isAndroid = () => matchMedia("(pointer: coarse)").matches && !CSS.supports("-webkit-touch-callout", "none");
+
+/** How the picture follows a swipe there: seconds it trails, and seconds it takes to get up to speed. */
+export const SOFT = { lag: 0.28, rise: 0.07 };
+
 /** Writes a style or custom property only when it changes. */
 const written = new WeakMap<HTMLElement, Record<string, string>>();
 export function put(el: HTMLElement, key: string, value: string) {

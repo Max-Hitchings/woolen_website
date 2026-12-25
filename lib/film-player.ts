@@ -151,6 +151,7 @@ export class FilmPlayer {
   private nearReel?: Reel;
   private nearFeed?: Feed;
   private asPictures = false;
+  private missed = false;
   private fade = 0;
   /** Parts whose sharp film will never come. */
   private dull = [false, false];
@@ -481,6 +482,9 @@ export class FilmPlayer {
     this.drawn = "";
   }
 
+  /** Seconds the picture trails the scroll, and seconds it takes to get up to speed. */
+  follow = { lag: 0.085, rise: 0.04 };
+
   /** Call when the canvas changes size. */
   resized = true;
 
@@ -502,8 +506,8 @@ export class FilmPlayer {
       this.x = from;
     }
     const before = this.x;
-    const wish = Math.min(Math.max((target - before) / 0.085, -cap), cap);
-    this.speed += (wish - this.speed) * (1 - Math.exp(-dt / 0.04));
+    const wish = Math.min(Math.max((target - before) / this.follow.lag, -cap), cap);
+    this.speed += (wish - this.speed) * (1 - Math.exp(-dt / this.follow.rise));
     let next = before + this.speed * dt;
     if ((target - before) * (target - next) <= 0 || Math.abs(target - next) < 0.05) {
       next = target;
@@ -525,7 +529,14 @@ export class FilmPlayer {
     }
     const moving = next !== before;
     this.pace(late, moving);
-    const sharp = this.sharpAt(next);
+    let sharp = this.sharpAt(next);
+    // Finished pictures come late on some phones. Once one is missed the quick film carries the move alone,
+    // rather than the picture flicking between the two, and the sharp one returns as it slows.
+    if (this.asPictures) {
+      if (!sharp && moving) this.missed = true;
+      else if (Math.abs(this.speed) < 6) this.missed = false;
+      if (this.missed) sharp = undefined;
+    }
     this.fade = sharp ? Math.min(this.fade + dt / FADE, 1) : 0;
     this.draw(next, sharp);
     return moving || next !== target || (this.fade < 1 && !this.dull[this.find(next).part]) || this.uploads.length > 0 || this.feeds.some(Boolean);

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { canPlayFilm, EARLY, FORMATS, WIDE } from "@/lib/films";
+import { canPlayFilm, EARLY, FORMATS, SWIPES, WIDE } from "@/lib/films";
 import { FilmPlayer, readAhead } from "@/lib/film-player";
 import { dress, gather, type Stage } from "@/lib/opening";
-import { clamp, ease, lerp, onScroll, put } from "@/lib/scroll";
+import { clamp, ease, isAndroid, lerp, onScroll, put, SOFT } from "@/lib/scroll";
 import { Strips } from "@/lib/strips";
 import { useJoined } from "@/lib/use-waitlist";
 import JoinButton from "./join-button";
@@ -112,7 +112,8 @@ export default function Hero() {
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
-    const snaps = matchMedia("(hover: none) and (pointer: coarse) and (max-aspect-ratio: 1/1)");
+    const snaps = matchMedia(SWIPES);
+    const soft = isAndroid();
     const strips = new Strips();
     const words = [...st.querySelectorAll<HTMLElement>("[data-beat]")];
     const degrees = [...st.querySelectorAll<HTMLElement>("b")];
@@ -134,6 +135,7 @@ export default function Hero() {
     let last = 0;
     /** How far the temperatures have climbed, 0 to 1. */
     let warm = 0;
+    let touching = false;
     let onScreen = true;
     let asked = false;
     /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
@@ -206,7 +208,7 @@ export default function Hero() {
       if (over && tone !== root.dataset.hero) root.dataset.hero = tone;
       else if (!over && root.dataset.hero && !root.hasAttribute("data-closing")) delete root.dataset.hero;
       tr.toggleAttribute("data-passed", !over);
-      if (!player || !phone.matches) return strips.clear();
+      if (!player || soft || !phone.matches) return strips.clear();
       // The body fades in over the last of the picture, and the lower strip with it.
       const vh = window.innerHeight;
       const covered = clamp((vh * 1.52 - (bottom - y)) / (vh * 0.4));
@@ -231,7 +233,7 @@ export default function Hero() {
         const x = Math.max(player.x, 0);
         const behind = Math.abs(place(target) - place(x));
         const i = Math.min(Math.floor(place(x)), LAST);
-        const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
+        const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * (soft ? 1 : 1.4) * (1 + Math.max(behind - 1.2, 0));
         busy = player.tick(target, dt, cap, from, late);
         if (player.live) {
           box.dataset.on = "";
@@ -257,9 +259,10 @@ export default function Hero() {
       const said = say(now);
       const climb = climbAt();
       if (warm !== climb) {
+        const rise = soft ? 0.9 : 0.45;
         // A fast swipe still shows them climbing; out of sight they wait where they will be met.
         const seen = words[LAST].hasAttribute("data-on");
-        if (seen) warm += clamp(climb - warm, -dt / 0.45, dt / 0.45);
+        if (seen) warm += clamp(climb - warm, -dt / rise, dt / rise);
         else if (beat !== LAST) warm = beat < 0 ? 1 : 0;
         show(warm);
         busy ||= seen && warm !== climb;
@@ -282,7 +285,12 @@ export default function Hero() {
     const arm = () => root.toggleAttribute("data-beats", !!player && snaps.matches && y < LAST * step - 2);
     const rested = () => {
       quiet = true;
-      arm();
+      // Chrome jumps to the nearest stop the moment snapping is switched on, so the page glides there first.
+      const near = Math.round(y / step) * step;
+      if (soft && player && snaps.matches && !root.hasAttribute("data-beats") && y < LAST * step - 2) {
+        if (!touching && Math.abs(y - near) > 2) window.scrollTo({ top: near, behavior: "smooth" });
+        else if (!touching) arm();
+      } else arm();
       run();
     };
     const follow = (at: number) => {
@@ -333,6 +341,7 @@ export default function Hero() {
       const mine = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
       player = mine;
       mine.onWake = run;
+      if (soft) mine.follow = SOFT;
       show(warm);
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
       void mine.ready
@@ -372,6 +381,13 @@ export default function Hero() {
       surround();
     });
     const hidden = () => (document.hidden ? stop() : run());
+    const touch = (e: TouchEvent) => {
+      touching = e.touches.length > 0;
+      if (touching || !onScreen) return;
+      clearTimeout(settle);
+      settle = window.setTimeout(rested, 120);
+    };
+    const touches = ["touchstart", "touchend", "touchcancel"] as const;
     const sizes = new ResizeObserver(() => {
       measure();
       follow(window.scrollY);
@@ -383,6 +399,7 @@ export default function Hero() {
     sizes.observe(st);
     sizes.observe(document.body);
     const off = onScroll(follow);
+    if (soft) touches.forEach((t) => document.addEventListener(t, touch, { passive: true }));
     document.addEventListener("visibilitychange", hidden);
     reduced.addEventListener("change", start);
     wide.addEventListener("change", turn);
@@ -392,6 +409,7 @@ export default function Hero() {
       clearTimeout(settle);
       seen.disconnect();
       sizes.disconnect();
+      touches.forEach((t) => document.removeEventListener(t, touch));
       document.removeEventListener("visibilitychange", hidden);
       reduced.removeEventListener("change", start);
       wide.removeEventListener("change", turn);

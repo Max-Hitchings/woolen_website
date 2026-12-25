@@ -140,6 +140,29 @@
   transition: opacity 0.32s ease-out, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* Android's snap is quicker than Safari's, so the picture takes longer over it (SOFT in lib/scroll.ts) and the words with it. */
+@supports not (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    .intro > div:last-child,
+    .heat > div:last-child,
+    .stage .caption {
+      transition: opacity 0.3s ease-out, transform 0s 0.3s, visibility 0s 0.3s;
+    }
+
+    .intro[data-on] > div:last-child,
+    .heat[data-on] > div:last-child,
+    .stage .caption[data-on] {
+      transition: opacity 0.6s ease-out 0.15s, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s;
+    }
+  }
+
+  @media (pointer: coarse) and (max-aspect-ratio: 1/1) {
+    .heat > .floor {
+      transition: opacity 0.5s;
+    }
+  }
+}
+
 /* A plain dark floor under the words, soft at its upper edge, whatever the picture does there. */
 .floor {
   position: absolute;

@@ -57,6 +57,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Chrome on Android flashes a blue box over whatever is tapped. */
+@supports not (-webkit-touch-callout: none) {
+  html {
+    -webkit-tap-highlight-color: rgb(139 115 85 / 0.18);
+  }
+}
+
 ::selection {
   background: var(--sand);
   color: var(--deep-brown);
@@ -105,7 +112,7 @@ body {
 }
 
 /* One swipe, one stop. Set by the opening while it is on screen (see components/hero.tsx). */
-@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
   html[data-beats] {
     scroll-snap-type: y mandatory;
   }
