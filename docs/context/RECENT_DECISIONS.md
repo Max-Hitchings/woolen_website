@@ -5,8 +5,8 @@
 - Why: On a phone, scrolling straight after the page opened missed the first animation and then jumped, because 15 MB of film had to arrive in order. The whole shot can now be drawn after 0.45 MB.
 - Follow-up: Make both versions with `render/scripts/shrink.py`; keep file names tied to content, because they are cached for a year.
 
-- Change: The temperatures have a stop of their own and stay for 0.9 screens of scroll after it (0.7 on wide screens), and on phones appear without waiting for the picture. The figures climb with the scroll and are complete 0.4 screens past the stop.
-- Why: Max found them easy to scroll past, and wants the figures to rise as the reader scrolls, quickly. Two screens turned out too long.
+- Change: The temperatures have a stop of their own and stay for 1.2 screens of scroll after it (0.9 on wide screens), and on phones appear without waiting for the picture. The figures climb with the scroll and are complete 0.4 screens past the stop.
+- Why: Max found them easy to scroll past, and wants the figures to rise as the reader scrolls, quickly. Two screens turned out too long, 0.9 a little short.
 - Follow-up: Keep the snap stop there. This replaces the 2.7-screen scroll map from pull request 7.
 
 - Change: The closing form stays pinned for 0.7 screens more of scroll once the hat has landed.

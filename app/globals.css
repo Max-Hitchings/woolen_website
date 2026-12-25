@@ -67,8 +67,8 @@ body {
    Four steps lead from stop to stop, then the page slides over the last picture. */
 .hero-track {
   --step: 80svh;
-  /* The temperatures finish climbing in the first half of this, and the next swipe moves on. */
-  --hold: 90svh;
+  /* The temperatures finish climbing in the first third of this and hold for the rest. */
+  --hold: 120svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;
@@ -79,7 +79,7 @@ body {
 @media (min-aspect-ratio: 1/1) {
   .hero-track {
     --step: 100svh;
-    --hold: 70svh;
+    --hold: 90svh;
   }
 }
 
