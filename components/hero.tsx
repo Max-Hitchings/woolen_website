@@ -171,7 +171,7 @@ export default function Hero() {
     const aim = () => {
       const pos = clamp(y / step, 0, LAST);
       const over = y - exit;
-      if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - exit) - 0.1) / 0.6)));
+      if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - exit) - 0.1) / 0.4)));
       // Once the scroll rests, so does the picture: at a stop, never on the way.
       if (quiet) return stops[Math.max(beat, 0)];
       const i = Math.min(Math.floor(pos), LAST - 1);
@@ -292,7 +292,8 @@ export default function Hero() {
       const pos = y / step;
       const was = beat;
       const over = (y - exit) / Math.max(travel - exit, 1);
-      if (over > 0.12) beat = -1;
+      // The words leave as the light arrives, so nobody stops at an empty room.
+      if (over > 0.25) beat = -1;
       else if (beat < 0 || Math.abs(pos - beat) > 0.54) beat = clamp(Math.round(pos), 0, LAST);
       if (beat !== was) since = performance.now();
       if (!asked && y > 20) {
