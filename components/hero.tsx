@@ -241,7 +241,8 @@ export default function Hero() {
           // Small stitches are lost in the film, so a still takes over where the reader looks longest.
           fine.toggleAttribute("data-on", beat === LAST && Math.abs(player.x - stops[LAST]) < 0.25);
           const u = player.timeAt(player.x);
-          const dark = dress(set, u);
+          // On phones the floor under the temperatures is there as soon as they are.
+          const dark = Math.max(dress(set, u), !wide.matches && words[LAST].hasAttribute("data-on") ? 1 : 0);
           const e = player.edges();
           const tone = e.light ? "light" : "dark";
           if (st.dataset.tone !== tone) st.dataset.tone = tone;
