@@ -11,7 +11,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - Supporting content pages are present for `our-story`, `the-science`, `our-materials`, `contact`, `shipping`, and `returns`.
 - Shared content pages use a common `ContentPageShell` wrapper with a consistent header, optional waitlist section, and footer.
 - The shared header wordmark links back to `/`, giving users a consistent way to return to the homepage.
-- Brand styling is established through the current font setup, palette, layout direction, and static imagery in `public/images/`.
+- Brand styling is established through the current font setup, palette, layout direction, and renders in `public/home/`.
 - The site uses a custom Woolen favicon via App Router metadata instead of the default framework tab icon.
 - The waitlist API route accepts POST requests, validates email format, and creates contacts in Loops.so with mailing list enrollment.
 - Meta Pixel is wired globally from the root layout and tracks `PageView` events across initial loads and client-side route changes when `META_PIXEL_ID` is configured.
@@ -43,7 +43,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 
 ## Current Content / Design Status
 - The site direction is established as calm, premium, and editorial rather than startup-like.
-- The homepage already uses real imagery from `public/images/` and renders in `public/home/` instead of neutral placeholders.
+- The homepage uses the renders and the founders photo in `public/home/` instead of neutral placeholders.
 - The founders section shows a photo of Max and Jack with a short personal line.
 - Homepage copy says "wool", not "felt".
 - The contact, shipping, and returns pages now consistently direct support enquiries to `hello@wearwoolen.com`.
