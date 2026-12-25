@@ -170,7 +170,7 @@ export default function Hero() {
     const place = () => (y <= THREAD * step ? y / step : Math.max(THREAD, (y - linger) / step));
 
     /** The temperatures climb from the moment their words can appear until a short scroll past the stop. */
-    const climbAt = () => clamp((place() - (LAST - 0.5)) / (0.5 + (window.innerHeight * 0.4) / step));
+    const climbAt = () => clamp((place() - (LAST - 0.5)) / (0.5 + (window.innerHeight * (wide.matches ? 0.4 : 0.2)) / step));
     const show = (t: number) =>
       degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - t) ** 2)))));
 
