@@ -23,6 +23,8 @@ const BEATS = [
   { id: "heat" },
 ] as const;
 const LAST = BEATS.length - 1;
+/** The close view of the stitching. */
+const THREAD = LAST - 1;
 
 /** Frame of the shot at every stop, and the end. */
 const STOPS = { phone: [0, 40, 72, 178, 254, 274], wide: [0, 32, 64, 140, 188, 208] };
@@ -122,6 +124,8 @@ export default function Hero() {
     let stops = STOPS.phone;
     /** Pixels from one stop to the next, all of the track's travel, and its bottom edge. */
     let [step, travel, bottom] = [1, 1, 1];
+    /** Scroll spent holding the stitching, and where the last stop is. */
+    let [linger, lastAt] = [0, 1];
     /** Where the last stop ends and the body starts to slide over it. */
     let exit = 1;
     let y = window.scrollY;
@@ -147,6 +151,8 @@ export default function Hero() {
       const at = tr.getBoundingClientRect().top + window.scrollY;
       const marks = tr.querySelectorAll<HTMLElement>("[data-mark]");
       step = marks[1].offsetTop - marks[0].offsetTop || 1;
+      lastAt = marks[LAST].offsetTop;
+      linger = lastAt - LAST * step;
       exit = rest.offsetTop;
       bottom = at + tr.offsetHeight;
       travel = tr.offsetHeight - st.offsetHeight;
@@ -160,21 +166,24 @@ export default function Hero() {
         );
     };
 
+    /** Which stop the scroll is at, in steps. It stands still for a moment at the stitching. */
+    const place = () => (y <= THREAD * step ? y / step : Math.max(THREAD, (y - linger) / step));
+
     /** The temperatures climb from the moment their words can appear until a short scroll past the stop. */
-    const climbAt = () => clamp((y / step - (LAST - 0.5)) / (0.5 + (window.innerHeight * 0.4) / step));
+    const climbAt = () => clamp((place() - (LAST - 0.5)) / (0.5 + (window.innerHeight * 0.4) / step));
     const show = (t: number) =>
       degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - t) ** 2)))));
 
-    /** Where in the shot the scroll asks to be: one smooth curve through every stop, which comes to rest at the last. */
+    /** Where in the shot the scroll asks to be: one smooth curve through every stop, which comes to rest at the stitching and at the last. */
     const aim = () => {
       const over = y - exit;
       if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - exit) - 0.1) / 0.4)));
-      const pos = clamp(y / step, 0, LAST);
+      const pos = clamp(place(), 0, LAST);
       const i = Math.min(Math.floor(pos), LAST - 1);
       const t = pos - i;
       const gap = (n: number) => stops[n + 1] - stops[n];
       // Frames per step while passing a stop. The first already moves, so the page answers the first touch.
-      const pass = (n: number) => (n === LAST ? 0 : 0.5 * Math.min(gap(n), gap(Math.max(n - 1, 0))));
+      const pass = (n: number) => (n >= THREAD ? 0 : 0.5 * Math.min(gap(n), gap(Math.max(n - 1, 0))));
       return (
         stops[i] + gap(i) * ease(t) + pass(i) * t * (1 - t) ** 2 - pass(i + 1) * t * t * (1 - t)
       );
@@ -191,7 +200,7 @@ export default function Hero() {
       for (const el of words) {
         // The captions belong to the light studio. They cannot be read over the sauna, nor once the hat has sunk behind them.
         const caption = beat > 0 && beat < LAST;
-        const dim = caption && ((!!player?.live && st.dataset.tone === "dark") || y / step > LAST - 0.8);
+        const dim = caption && ((!!player?.live && st.dataset.tone === "dark") || place() > THREAD + 0.2);
         const on = there && !dim && Number(el.dataset.beat) === beat;
         if (on !== el.hasAttribute("data-on")) {
           el.toggleAttribute("data-on", on);
@@ -227,19 +236,19 @@ export default function Hero() {
       if (player) {
         const target = aim();
         // Far behind, it passes the stops between more quickly, but it always passes them.
-        const place = (x: number) => {
+        const reach = (x: number) => {
           const i = Math.max(stops.findIndex((v) => v >= x), 1);
           return i - 1 + (x - stops[i - 1]) / (stops[i] - stops[i - 1]);
         };
         const x = Math.max(player.x, 0);
-        const behind = Math.abs(place(target) - place(x));
-        const i = Math.min(Math.floor(place(x)), LAST);
+        const behind = Math.abs(reach(target) - reach(x));
+        const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
         busy = player.tick(target, dt, cap, from, late);
         if (player.live) {
           box.dataset.on = "";
           // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
-          const stay = wide.matches ? 0 : clamp((y - LAST * step) / (exit - LAST * step));
+          const stay = wide.matches ? 0 : clamp((y - lastAt) / (exit - lastAt));
           put(box, "scale", (1 + 0.08 * stay).toFixed(4));
           // Small stitches are lost in the film, so a still takes over where the reader looks longest.
           fine.toggleAttribute("data-on", beat === LAST && Math.abs(player.x - stops[LAST]) < 0.25);
@@ -283,7 +292,7 @@ export default function Hero() {
 
     const follow = (at: number) => {
       y = at;
-      const pos = y / step;
+      const pos = place();
       const was = beat;
       const over = (y - exit) / Math.max(travel - exit, 1);
       // The words leave as the light arrives, so nobody stops at an empty room.
@@ -348,7 +357,7 @@ export default function Hero() {
       start();
       if (asked) fine.src = finest();
       if (at < 0) return;
-      window.scrollTo({ top: at * step, behavior: "instant" });
+      window.scrollTo({ top: tr.querySelectorAll<HTMLElement>("[data-mark]")[at].offsetTop, behavior: "instant" });
       from = stops[at];
     };
 
@@ -396,7 +405,7 @@ export default function Hero() {
   return (
     <section ref={track} id="top" className="hero-track" data-still={still ? "" : undefined}>
       {BEATS.map(({ id }, i) => (
-        <div key={id} data-mark className={s.mark} style={{ top: `calc(${i} * var(--step))` }} />
+        <div key={id} data-mark className={s.mark} style={{ top: `calc(${i} * var(--step)${i > THREAD ? " + var(--linger)" : ""})` }} />
       ))}
       <div ref={free} className={s.free} />
       <div ref={stage} data-tone="dark" data-scene="0" className={s.stage}>

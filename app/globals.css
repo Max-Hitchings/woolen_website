@@ -74,12 +74,14 @@ body {
    Four steps lead from moment to moment, then the page slides over the last picture. */
 .hero-track {
   --step: 90svh;
+  /* The close view of the stitching holds for this long. */
+  --linger: 25svh;
   /* The temperatures finish climbing early in this and hold for the rest, long enough for a hard swipe to end on them. */
-  --hold: 150svh;
+  --hold: 125svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;
-  height: calc(100lvh + 4 * var(--step) + var(--hold) + 60svh);
+  height: calc(100lvh + 4 * var(--step) + var(--linger) + var(--hold) + 60svh);
   background-color: var(--edge-end);
 }
 

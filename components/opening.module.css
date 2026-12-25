@@ -95,7 +95,7 @@
 }
 
 .free {
-  top: calc(4 * var(--step) + var(--hold));
+  top: calc(4 * var(--step) + var(--linger) + var(--hold));
   height: 0;
 }
 
