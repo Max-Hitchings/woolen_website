@@ -285,8 +285,9 @@ export default function Hero() {
     const arm = () => root.toggleAttribute("data-beats", !!player && snaps.matches && y < LAST * step - 2);
     const rested = () => {
       quiet = true;
-      // Chrome jumps to the nearest stop the moment snapping is switched on, so the page glides there first.
-      const near = Math.round(y / step) * step;
+      // Chrome jumps to a stop the moment snapping is switched on, so the page glides there first. It is only
+      // ever off here on the way back up, so the stop is the next one up unless the last was hardly left.
+      const near = Math.floor(y / step + 0.15) * step;
       if (soft && player && snaps.matches && !root.hasAttribute("data-beats") && y < LAST * step - 2) {
         if (!touching && Math.abs(y - near) > 2) window.scrollTo({ top: near, behavior: "smooth" });
         else if (!touching) arm();
