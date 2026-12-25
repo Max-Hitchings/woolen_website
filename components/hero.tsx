@@ -200,7 +200,11 @@ export default function Hero() {
       for (const el of words) {
         // The captions belong to the light studio. They cannot be read over the sauna, nor once the hat has sunk behind them.
         const caption = beat > 0 && beat < LAST;
-        const dim = caption && ((!!player?.live && st.dataset.tone === "dark") || place() > THREAD + 0.2);
+        const dark = st.dataset.tone === "dark";
+        // The temperatures are the other way round: after a hard swipe they wait for the sauna.
+        const dim = caption
+          ? (!!player?.live && dark) || place() > THREAD + 0.2
+          : beat === LAST && !!player?.live && !dark;
         const on = there && !dim && Number(el.dataset.beat) === beat;
         if (on !== el.hasAttribute("data-on")) {
           el.toggleAttribute("data-on", on);

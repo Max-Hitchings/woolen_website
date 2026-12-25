@@ -114,7 +114,11 @@ export function work() {
         // iOS reclaims decoders in the background; the page asks again and a new one starts here.
         feed.decoder = new VideoDecoder({
           output: (f) => void output(m.feed, feed, f),
-          error: (e) => post({ type: "error", feed: m.feed, message: e.message }),
+          error: (e) => {
+            // The page asks again, and then gets whatever decoder there is.
+            delete feed.config.hardwareAcceleration;
+            post({ type: "error", feed: m.feed, message: e.message });
+          },
         });
         feed.decoder.configure(feed.config);
       }

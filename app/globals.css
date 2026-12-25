@@ -115,9 +115,14 @@ body {
 
 /* Before the first scroll Safari paints the areas behind the Dynamic Island and
    its toolbar with the body colour, so the dark scenes share it. */
-body:has(.hero-track:not([data-passed]) > [data-tone="dark"]),
+body:has(.hero-track:not([data-passed]) > [data-scene="0"][data-tone="dark"]),
 html[data-closing="dark"] body {
   background-color: var(--night);
+}
+
+/* The open menu is cream to the edges of the screen. */
+body:has(> dialog[aria-label="Menu"][open]) {
+  background-color: var(--cream) !important;
 }
 
 /* Once scrolling, Safari takes those areas from the fixed element at each edge. */

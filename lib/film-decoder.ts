@@ -1,4 +1,5 @@
 import { work, type FromDecoder, type Picture, type ToDecoder } from "./film-worker";
+import { isAndroid } from "./scroll";
 import { cell, type Header, type Motion } from "./film-reel";
 
 export type { Picture };
@@ -65,6 +66,8 @@ class Decoder {
         codedHeight: h.h,
         description: Uint8Array.from(atob(h.desc), (c) => c.charCodeAt(0)),
         optimizeForLatency: true,
+        // Video hardware on Android can hand back one picture for many frames, which draws the hat twice.
+        ...(isAndroid() && { hardwareAcceleration: "prefer-software" as const }),
       },
     });
     return id;

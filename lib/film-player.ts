@@ -18,6 +18,7 @@
 import { decoder, Feed, type Picture } from "./film-decoder";
 import { cell, Reel } from "./film-reel";
 import type { Format } from "./films";
+import { isAndroid } from "./scroll";
 
 const BEHIND = 5;
 const AHEAD = 8;
@@ -154,6 +155,7 @@ export class FilmPlayer {
   private nearReel?: Reel;
   private nearFeed?: Feed;
   private asPictures = false;
+  private android = isAndroid();
   private missed = false;
   private fade = 0;
   /** Parts whose sharp film will never come. */
@@ -479,9 +481,10 @@ export class FilmPlayer {
     if (!w) return;
     const cover = Math.max(w, h * format.aspect) * Math.min(devicePixelRatio || 1, 3);
     const W = Math.round(Math.min(cover, this.across) / 2) * 2;
-    if (Math.abs(W - canvas.width) < 8) return;
+    const H = Math.round(W / format.aspect);
+    if (Math.abs(W - canvas.width) < 8 && Math.abs(H - canvas.height) < 20) return;
     canvas.width = W;
-    canvas.height = Math.round(W / format.aspect);
+    canvas.height = H;
     this.drawn = "";
   }
 
@@ -530,9 +533,9 @@ export class FilmPlayer {
     const moving = next !== before;
     this.pace(late, moving);
     let sharp = this.sharpAt(next);
-    // Finished pictures come late on some phones. Once one is missed the quick film carries the move alone,
+    // Sharp frames come late on some phones. Once one is missed the quick film carries the move alone,
     // rather than the picture flicking between the two, and the sharp one returns as it slows.
-    if (this.asPictures) {
+    if (this.android) {
       if (!sharp && moving) this.missed = true;
       else if (Math.abs(this.speed) < 6) this.missed = false;
       if (this.missed) sharp = undefined;

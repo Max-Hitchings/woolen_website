@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: Films are decoded in software on Android.
+- Why: On an Android emulator the video hardware returned one picture for many frames, which drew the hat twice and froze the scroll for up to a second.
+- Follow-up: Check on a real Android phone. If software is refused, the page falls back to whatever decoder there is.
+
 - Change: Removed the stops from the opening on phones, and the settling of the picture in the opening and closing on every device. Scroll and picture are now one continuous move. The close view of the stitching holds for 0.25 screens and the temperatures for 1.25 on phones, both tuned by Max on an iPhone.
 - Why: Max found it jumpy on Android and iPhone: a swipe that did not reach the next stop was pulled back.
 - Follow-up: Do not bring scroll snapping back. This replaces the entries below about stops.
