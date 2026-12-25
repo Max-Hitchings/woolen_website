@@ -124,6 +124,8 @@ export class FilmPlayer {
   x = -1;
   /** True once the canvas holds a picture. */
   live = false;
+  /** Called when there is something to draw again although nothing has moved. */
+  onWake?: () => void;
 
   /** How many of the two films are used. */
   private parts: number;
@@ -190,6 +192,7 @@ export class FilmPlayer {
   private onRestored = () => {
     clearTimeout(this.lost);
     this.forget();
+    this.onWake?.();
   };
 
   /** Nothing is on the graphics chip any more: decode and upload the quick frames again. */

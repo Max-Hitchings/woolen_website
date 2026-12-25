@@ -298,6 +298,7 @@ export default function Hero() {
       measure();
       const mine = new FilmPlayer(film.current!, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
       player = mine;
+      mine.onWake = run;
       degrees.forEach((el, n) => warm < 1 && (el.textContent = String(lerp(ROOM, HEAT[n].to, warm))));
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
       void mine.ready
@@ -313,6 +314,15 @@ export default function Hero() {
       follow(window.scrollY);
       const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
       if (visit && visit.type !== "navigate") from = stops[Math.max(beat, 0)];
+    };
+
+    /** A phone turned on its side stays at the stop it was at. */
+    const turn = () => {
+      const at = onScreen ? beat : -1;
+      start();
+      if (at < 0) return;
+      window.scrollTo({ top: at * step, behavior: "instant" });
+      from = stops[at];
     };
 
     const seen = new IntersectionObserver(([e]) => {
@@ -340,7 +350,7 @@ export default function Hero() {
     const off = onScroll(follow);
     document.addEventListener("visibilitychange", hidden);
     reduced.addEventListener("change", start);
-    wide.addEventListener("change", start);
+    wide.addEventListener("change", turn);
     return () => {
       stop();
       off();
@@ -349,7 +359,7 @@ export default function Hero() {
       sizes.disconnect();
       document.removeEventListener("visibilitychange", hidden);
       reduced.removeEventListener("change", start);
-      wide.removeEventListener("change", start);
+      wide.removeEventListener("change", turn);
       drop();
       strips.clear();
       delete root.dataset.hero;
