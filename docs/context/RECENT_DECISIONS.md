@@ -9,6 +9,10 @@
 - Why: Max's decision; "wool" is the plainer word. The science and materials pages keep it.
 - Follow-up: Keep new homepage copy to "wool".
 
+- Change: Moved the Meta Conversions API request to run after the waitlist response is sent, with a 10 second timeout and logged failures.
+- Why: If the request to Meta could not connect, people already added to the Loops waitlist were shown "Something went wrong", and retrying gave the same error.
+- Follow-up: Keep tracking calls out of the signup response path; look for "Meta Conversions API request failed" in the server logs if Lead events go missing.
+
 ## 2026-12-23
 - Change: Built the hero as a pre-rendered film in its own `.film` format instead of a scrubbed video or live 3D.
 - Why: Individual wool fibres are far too heavy to draw live on a phone, and iPhone Safari cannot scrub a normal video smoothly. The format carries the hat's motion alongside the frames, so any scroll position can be drawn at 60 fps from about 170 frames.
