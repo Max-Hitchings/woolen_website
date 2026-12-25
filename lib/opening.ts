@@ -51,9 +51,12 @@ export function dress(s: Stage, u: number) {
   const scale = 1 + (zoom - 1) * grow;
   // Never so far down that the picture's top edge comes into view.
   const dy = Math.min(clamp(goal - end, -end, Math.max(0, end * (zoom - 1))) * grow, Math.max(0, crown * (scale - 1)));
+  // The first screen frames the hat in CSS. That framing is let go as the hat lifts off the bench.
+  put(s.stage, "--py", String(py0 / 100));
+  put(s.stage, "--open", (1 - ramp(u, 0, 0.3)).toFixed(4));
   for (const el of s.pictures) {
     put(el, "object-position", `${wide ? 62 : 50}% ${py.toFixed(2)}%`);
-    put(el, "transform-origin", `${hatX.toFixed(1)}px ${crown.toFixed(1)}px`);
+    put(el, "transform-origin", grow || wide ? `${hatX.toFixed(1)}px ${crown.toFixed(1)}px` : "");
     put(el, "transform", grow ? `translateY(${dy.toFixed(1)}px) scale(${scale.toFixed(4)})` : "none");
   }
 
