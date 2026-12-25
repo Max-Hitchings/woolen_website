@@ -1,0 +1,357 @@
+/* The homepage between the opening and the ending. Phone first.
+   --mm is one real millimetre: exact on an iPhone, close on a typical laptop. */
+.body {
+  --mm: 6.04px;
+  --gap: 112px;
+  position: relative;
+  z-index: 2;
+  margin-top: -40svh;
+  padding: calc(40svh + 48px) var(--edge) var(--gap);
+  background:
+    linear-gradient(rgb(245 240 235 / 0), var(--cream)) 0 0 / 100% 40svh no-repeat,
+    linear-gradient(var(--cream), var(--cream)) 0 calc(40svh - 1px) / 100% calc(100% - 40svh + 1px) no-repeat;
+  font: var(--t-body);
+}
+
+/* Where the opening is a pair of stills there is nothing to slide over. */
+:global([data-still]) + .body {
+  margin-top: 0;
+  padding-top: var(--gap);
+  background: var(--cream);
+}
+
+.body h2 {
+  font: var(--t-h2);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  font-variant-numeric: lining-nums;
+}
+
+.body p {
+  text-wrap: pretty;
+}
+
+.lead {
+  max-width: 30em;
+  font: var(--t-lead);
+}
+
+.body .lead {
+  text-wrap: balance;
+}
+
+.body > section + section,
+.quote {
+  margin-top: var(--gap);
+}
+
+.wide {
+  display: none;
+}
+
+/* Actual size: the thickness, then the brim */
+.strip {
+  height: calc(var(--mm) * 6);
+  margin: 32px calc(var(--edge) * -1) 24px;
+  background: url("/home/strip.webp") 0 0 / auto 100% repeat-x;
+}
+
+.brim {
+  height: calc(var(--mm) * 53);
+  margin: 56px calc(var(--edge) * -1) 24px;
+  overflow: hidden;
+}
+
+/* 110.3 mm across in the picture, so this width is life size. */
+.brim img {
+  width: calc(var(--mm) * 110.3);
+  min-width: 100%;
+  max-width: none;
+  height: auto;
+  margin-left: min(0px, max(100% - var(--mm) * 110.3, 50% - var(--mm) * 70));
+}
+
+/* Product */
+.product {
+  scroll-margin-top: 60px;
+}
+
+.product > img {
+  width: calc(100% + var(--edge) * 2);
+  max-width: none;
+  height: auto;
+  margin: 0 calc(var(--edge) * -1) 40px;
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.name p {
+  font: var(--t-h3);
+  font-variant-numeric: lining-nums;
+}
+
+.product dl {
+  display: grid;
+  grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+  column-gap: 16px;
+  margin: 32px 0 40px;
+  border-top: 1px solid var(--sand);
+}
+
+.product dl div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--sand);
+}
+
+.product dt {
+  color: var(--brown);
+}
+
+/* Questions, all answered in the open */
+.questions {
+  scroll-margin-top: 60px;
+}
+
+.questions img {
+  width: 290px;
+  height: auto;
+  margin: 0 auto 40px;
+}
+
+.questions dl {
+  margin-top: 32px;
+}
+
+.questions dl div {
+  padding: 18px 0 24px;
+  border-top: 1px solid var(--sand);
+}
+
+.questions dl div:last-child {
+  padding-bottom: 0;
+}
+
+.questions dt {
+  font: var(--t-h3);
+}
+
+.questions dd {
+  max-width: 30em;
+  margin-top: 8px;
+  text-wrap: pretty;
+}
+
+/* Founders */
+.founders img {
+  width: calc(100% + var(--edge) * 2);
+  max-width: none;
+  height: auto;
+  margin: 0 calc(var(--edge) * -1) 40px;
+  filter: saturate(0.82) contrast(0.97);
+}
+
+.founders .lead {
+  margin-top: 16px;
+}
+
+.quote blockquote {
+  font: 400 32px/1.14 var(--serif);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.quote figcaption {
+  margin-top: 16px;
+  font: var(--t-lead);
+}
+
+@media (min-width: 760px) {
+  .body {
+    --mm: 4.4px;
+    --gap: clamp(112px, 10vw, 168px);
+  }
+
+  .body > section {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .actual {
+    align-items: last baseline;
+  }
+
+  .actual h2 {
+    grid-column: 1 / 8;
+  }
+
+  .actual h2 + .strip + .lead {
+    grid-column: 8 / 13;
+    grid-row: 1;
+  }
+
+  .strip {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-block: clamp(40px, 4vw, 64px);
+  }
+
+  /* As wide as the product picture below it. */
+  .brim {
+    grid-column: 1 / 8;
+    grid-row: 3;
+    width: calc(100% - 32px);
+    height: auto;
+    margin: 0;
+    aspect-ratio: 2000 / 948;
+  }
+
+  .brim img {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .stitches {
+    grid-column: 8 / 13;
+    grid-row: 3;
+    align-self: end;
+  }
+
+  .wide {
+    display: inline;
+  }
+
+  .narrow {
+    display: none;
+  }
+
+  .product,
+  .questions {
+    scroll-margin-top: 104px;
+  }
+
+  .product > img {
+    grid-column: 1 / 8;
+    width: calc(100% - 32px);
+    height: auto;
+    min-height: 100%;
+    max-height: max(600px, calc(100svh - 120px));
+    margin: 0;
+    aspect-ratio: 10 / 9;
+    object-fit: cover;
+    object-position: 50% 62%;
+  }
+
+  .product > div {
+    display: flex;
+    flex-direction: column;
+    grid-column: 8 / 13;
+  }
+
+  .name {
+    display: block;
+  }
+
+  .name p {
+    margin-top: 14px;
+    font-size: 32px;
+  }
+
+  .product dl {
+    margin: 28px 0 32px;
+  }
+
+  .join {
+    margin-top: auto;
+  }
+
+  .questions {
+    align-items: center;
+  }
+
+  .questions h2 {
+    grid-column: 1 / 7;
+    grid-row: 1;
+    font-size: clamp(52px, 5.5vw, 96px);
+  }
+
+  .questions img {
+    grid-column: 7 / 13;
+    justify-self: end;
+    width: min(100%, 680px);
+    margin: 0;
+  }
+
+  .questions dl {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 72px;
+  }
+
+  .questions dl div {
+    padding: 22px 0 0;
+  }
+
+  .questions dd {
+    max-width: 26em;
+    margin-top: 12px;
+  }
+
+  .founders img {
+    grid-column: 6 / 13;
+    grid-row: 1;
+    width: calc(100% - 32px);
+    margin: 0 0 0 32px;
+  }
+
+  .founders > div {
+    grid-column: 1 / 6;
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .founders h2 + .lead {
+    margin-top: 28px;
+  }
+
+  .quote blockquote {
+    max-width: 15.5em;
+    font: 300 clamp(46px, 4.8vw, 84px) / 1.06 var(--serif);
+    letter-spacing: -0.018em;
+  }
+
+  .quote figcaption {
+    margin-top: 28px;
+  }
+}
+
+/* Upright tablets: the text column runs longer than a wide picture would. */
+@media (min-width: 760px) and (max-width: 1099px) {
+  .product > img {
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+    object-position: 46% 50%;
+  }
+
+  .join {
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body {
+    margin-top: 0;
+    padding-top: var(--gap);
+    background: var(--cream);
+  }
+}
