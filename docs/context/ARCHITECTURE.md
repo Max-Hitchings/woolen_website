@@ -16,7 +16,7 @@ The repo is a Next.js App Router site with a marketing-first homepage, a small s
 ## Homepage Composition
 The homepage is assembled in `app/page.tsx`:
 - `site-header.tsx` - the one header for every page, with the phone menu
-- `hero.tsx` - the opening: one shot with five stops (intro, wool, brim, thread, heat)
+- `hero.tsx` - the opening: one shot with five moments (intro, wool, brim, thread, heat)
 - `home-body.tsx` - actual size, product with the main waitlist form, questions, founders, quote
 - `closing.tsx` - the opening shot played backwards, ending on a second waitlist form
 - `site-footer.tsx` - the one footer; the source for the temperatures is in `source.tsx`
@@ -27,7 +27,6 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `data-hero="dark|light"` - a film is under the header, and this is its tone
 - `data-intro` - the opening's own button is showing, so the header hides its one
 - `data-closing="dark|light"` - the closing shot is on screen
-- `data-beats` - touch screens only: scroll snapping is on, one swipe moves one stop
 
 ## Shared Layout Patterns
 - `app/layout.tsx` defines global metadata and loads Cormorant Garamond plus DM Sans.
@@ -45,7 +44,8 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `lib/film-reel.ts` loads a film and resumes after a dropped connection, `lib/film-worker.ts` decodes off the main thread with WebCodecs, `lib/opening.ts` places the picture and the floors under the words, `lib/scroll.ts` is the one scroll listener. The first quick film is requested by a small inline script before React starts.
 - Fine stitching is lost in the films, so at the temperatures `still-*-4.webp` fades in over the resting picture. Render it from the same frame as the last stop, or the two will not line up.
 - Reduced motion, data saver and browsers without WebCodecs get one captioned still per stop.
-- `--step` and `--hold` in `app/globals.css` set how far apart the stops are and how long the temperatures stay. On phones the snap stop is what keeps a swipe from passing the temperatures; `--hold` has to outlast the 0.4 screens in which they climb.
+- `--step` and `--hold` in `app/globals.css` set how far apart the moments are and how long the temperatures stay. There is no scroll snapping; the length of `--hold` is what keeps the temperatures from being passed, and it has to outlast the 0.4 screens in which they climb.
+- Android: the header sets `theme-color`, so Chrome's bars follow the picture. The strips in `lib/strips.ts` are for iPhone only.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow

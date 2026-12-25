@@ -24,6 +24,9 @@ const AHEAD = 8;
 /** Finished pictures take almost three times the memory, so fewer are kept. */
 const BEHIND_BMP = 2;
 const AHEAD_BMP = 5;
+/** Seconds the picture trails the scroll, and seconds it takes to get up to speed: enough to round off a wheel's clicks. */
+const LAG = 0.14;
+const RISE = 0.035;
 /** Seconds the sharp picture takes to fade in. */
 const FADE = 0.15;
 /** Quick frames put on the graphics chip per screen refresh. */
@@ -482,9 +485,6 @@ export class FilmPlayer {
     this.drawn = "";
   }
 
-  /** Seconds the picture trails the scroll, and seconds it takes to get up to speed. */
-  follow = { lag: 0.085, rise: 0.04 };
-
   /** Call when the canvas changes size. */
   resized = true;
 
@@ -506,8 +506,8 @@ export class FilmPlayer {
       this.x = from;
     }
     const before = this.x;
-    const wish = Math.min(Math.max((target - before) / this.follow.lag, -cap), cap);
-    this.speed += (wish - this.speed) * (1 - Math.exp(-dt / this.follow.rise));
+    const wish = Math.min(Math.max((target - before) / LAG, -cap), cap);
+    this.speed += (wish - this.speed) * (1 - Math.exp(-dt / RISE));
     let next = before + this.speed * dt;
     if ((target - before) * (target - next) <= 0 || Math.abs(target - next) < 0.05) {
       next = target;

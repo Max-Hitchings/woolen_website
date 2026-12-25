@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { canPlayFilm, FORMATS, WIDE } from "@/lib/films";
 import { FilmPlayer } from "@/lib/film-player";
-import { clamp, isAndroid, lerp, onScroll, put, ramp, SOFT } from "@/lib/scroll";
+import { clamp, lerp, onScroll, put, ramp } from "@/lib/scroll";
 import HomeWaitlistForm from "./home-waitlist-form";
 import s from "./opening.module.css";
 
@@ -27,12 +27,9 @@ export default function Closing() {
     const [sec, st, box, words] = [section.current!, stage.current!, film.current!, join.current!];
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const soft = isAndroid();
     let player: FilmPlayer | undefined;
     let y = window.scrollY;
     let [top, travel, vh] = [0, 1, 1];
-    let quiet = true;
-    let settle = 0;
     let raf = 0;
     let last = 0;
     /** How the picture moves aside for the form on phones, once the hat is down. */
@@ -67,9 +64,8 @@ export default function Closing() {
       let light = false;
       let down = 1;
       if (player) {
-        // Once the scroll rests, the hat finishes the move it is on.
-        const landed = quiet ? (p > 0.3 ? 1 : 0) : ramp(p, 0.04, 0.62);
-        busy = player.tick(full * (1 - landed), dt, full / (soft ? 1.1 : 0.7), full, late);
+        const landed = ramp(p, 0.04, 0.72);
+        busy = player.tick(full * (1 - landed), dt, full / 0.7, full, late);
         if (player.live) {
           down = 1 - player.x / full;
           light = player.edges().light;
@@ -136,7 +132,6 @@ export default function Closing() {
         if (!canPlayFilm()) return;
         player = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, away(), fallBack);
         player.onWake = run;
-        if (soft) player.follow = SOFT;
         void player.sharpen(0).catch(() => {});
         waiting = window.setInterval(() => (player && !player.live ? run() : clearInterval(waiting)), 60);
       } else if (player && far > vh * 3) drop();
@@ -145,12 +140,6 @@ export default function Closing() {
 
     const follow = (at: number) => {
       y = at;
-      quiet = false;
-      clearTimeout(settle);
-      settle = window.setTimeout(() => {
-        quiet = true;
-        if (player) run();
-      }, 120);
       near();
       if (player || y > top - vh || root.hasAttribute("data-closing")) run();
     };
@@ -185,7 +174,6 @@ export default function Closing() {
     return () => {
       off();
       sizes.disconnect();
-      clearTimeout(settle);
       clearInterval(waiting);
       cancelAnimationFrame(raf);
       words.removeEventListener("focusin", reach);

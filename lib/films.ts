@@ -32,9 +32,6 @@ export const FORMATS: { phone: Format; wide: Format } = {
   },
 };
 
-/** Touch screens held upright, where one swipe moves one stop. Some Samsung phones claim they can hover, so that is not asked. */
-export const SWIPES = "(pointer: coarse) and (max-aspect-ratio: 1/1)";
-
 /** Wide screens get their own films; everything portrait gets the phone ones. */
 export const WIDE = "(min-aspect-ratio: 1/1)";
 
@@ -50,7 +47,7 @@ export const canPlayFilm = () =>
 /** Runs while the page is still being read, so the first quick film is on its way before React is. */
 export const EARLY = `(function(w){if(!("VideoDecoder"in w)||matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection||{}).saveData)return;var f=w.__films={};var u=(${JSON.stringify(
   { phone: FORMATS.phone.quick[0], wide: FORMATS.wide.quick[0] },
-)})[matchMedia("${WIDE}").matches?"wide":"phone"];f[u]=fetch(u,{priority:"high"});f[u].catch(function(){});if(scrollY<9&&!location.hash&&(performance.getEntriesByType("navigation")[0]||{}).type==="navigate"&&matchMedia("${SWIPES}").matches)document.documentElement.setAttribute("data-beats","")})(window)`;
+)})[matchMedia("${WIDE}").matches?"wide":"phone"];f[u]=fetch(u,{priority:"high"});f[u].catch(function(){})})(window)`;
 
 declare global {
   interface Window {

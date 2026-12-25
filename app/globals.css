@@ -71,11 +71,11 @@ body {
 
 /* Homepage opening: a tall track with one pinned stage. Lengths use the small and
    large viewport units so Safari's toolbar can come and go without a resize.
-   Four steps lead from stop to stop, then the page slides over the last picture. */
+   Four steps lead from moment to moment, then the page slides over the last picture. */
 .hero-track {
-  --step: 80svh;
-  /* The temperatures finish climbing in the first third of this and hold for the rest. */
-  --hold: 120svh;
+  --step: 90svh;
+  /* The temperatures finish climbing early in this and hold for the rest, long enough for a hard swipe to end on them. */
+  --hold: 150svh;
   --edge-top: var(--night);
   --edge-end: var(--night);
   position: relative;
@@ -108,17 +108,6 @@ body {
   .hero-track + * {
     margin-top: 0;
     background: var(--cream);
-  }
-}
-
-/* One swipe, one stop. Set by the opening while it is on screen (see components/hero.tsx). */
-@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  html[data-beats] {
-    scroll-snap-type: y mandatory;
-  }
-
-  html[data-beats]:has(input:focus) {
-    scroll-snap-type: none;
   }
 }
 

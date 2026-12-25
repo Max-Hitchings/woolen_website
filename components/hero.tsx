@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { canPlayFilm, EARLY, FORMATS, SWIPES, WIDE } from "@/lib/films";
+import { canPlayFilm, EARLY, FORMATS, WIDE } from "@/lib/films";
 import { FilmPlayer, readAhead } from "@/lib/film-player";
 import { dress, gather, type Stage } from "@/lib/opening";
-import { clamp, ease, isAndroid, lerp, onScroll, put, SOFT } from "@/lib/scroll";
+import { clamp, ease, isAndroid, lerp, onScroll, put } from "@/lib/scroll";
 import { Strips } from "@/lib/strips";
 import { useJoined } from "@/lib/use-waitlist";
 import JoinButton from "./join-button";
 import s from "./opening.module.css";
 
 /**
- * The opening is one shot with five places to stop. Scrolling moves from one to
- * the next; the picture travels after it at a pace that can be followed, and the
- * words of each place stay for as long as the reader does.
+ * The opening is one shot with five moments, and one continuous scroll. The
+ * picture moves with the page and rests wherever the page rests; it only slows
+ * a little as it passes each moment, where its words are on screen.
  */
 const BEATS = [
   { id: "intro" },
@@ -112,8 +112,7 @@ export default function Hero() {
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const phone = matchMedia("(hover: none) and (max-aspect-ratio: 1/1)");
-    const snaps = matchMedia(SWIPES);
-    const soft = isAndroid();
+    const android = isAndroid();
     const strips = new Strips();
     const words = [...st.querySelectorAll<HTMLElement>("[data-beat]")];
     const degrees = [...st.querySelectorAll<HTMLElement>("b")];
@@ -129,13 +128,10 @@ export default function Hero() {
     /** The stop the scroll is at, or -1 while the page slides over the end. */
     let beat = 0;
     let since = 0;
-    let quiet = true;
-    let settle = 0;
     let raf = 0;
     let last = 0;
     /** How far the temperatures have climbed, 0 to 1. */
     let warm = 0;
-    let touching = false;
     let onScreen = true;
     let asked = false;
     /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
@@ -169,17 +165,19 @@ export default function Hero() {
     const show = (t: number) =>
       degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - t) ** 2)))));
 
-    /** Where in the shot the scroll asks to be. */
+    /** Where in the shot the scroll asks to be: one smooth curve through every stop, which comes to rest at the last. */
     const aim = () => {
-      const pos = clamp(y / step, 0, LAST);
       const over = y - exit;
       if (over > 0) return lerp(stops[LAST], stops[LAST + 1], ease(clamp((over / (travel - exit) - 0.1) / 0.4)));
-      // Once the scroll rests, so does the picture: at a stop, never on the way.
-      if (quiet) return stops[Math.max(beat, 0)];
+      const pos = clamp(y / step, 0, LAST);
       const i = Math.min(Math.floor(pos), LAST - 1);
-      // Each stop holds for a little scroll either side; the first gives way at once, so the page answers the first touch.
-      const hold = i ? 0.2 : 0.03;
-      return lerp(stops[i], stops[i + 1], ease(clamp((pos - i - hold) / (0.8 - hold))));
+      const t = pos - i;
+      const gap = (n: number) => stops[n + 1] - stops[n];
+      // Frames per step while passing a stop. The first already moves, so the page answers the first touch.
+      const pass = (n: number) => (n === LAST ? 0 : 0.5 * Math.min(gap(n), gap(Math.max(n - 1, 0))));
+      return (
+        stops[i] + gap(i) * ease(t) + pass(i) * t * (1 - t) ** 2 - pass(i + 1) * t * t * (1 - t)
+      );
     };
 
     const say = (now: number) => {
@@ -191,7 +189,10 @@ export default function Hero() {
       const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * near || now - since > limit);
       let changed = false;
       for (const el of words) {
-        const on = there && Number(el.dataset.beat) === beat;
+        // The captions belong to the light studio. They cannot be read over the sauna, nor once the hat has sunk behind them.
+        const caption = beat > 0 && beat < LAST;
+        const dim = caption && ((!!player?.live && st.dataset.tone === "dark") || y / step > LAST - 0.8);
+        const on = there && !dim && Number(el.dataset.beat) === beat;
         if (on !== el.hasAttribute("data-on")) {
           el.toggleAttribute("data-on", on);
           changed = true;
@@ -208,7 +209,7 @@ export default function Hero() {
       if (over && tone !== root.dataset.hero) root.dataset.hero = tone;
       else if (!over && root.dataset.hero && !root.hasAttribute("data-closing")) delete root.dataset.hero;
       tr.toggleAttribute("data-passed", !over);
-      if (!player || soft || !phone.matches) return strips.clear();
+      if (!player || android || !phone.matches) return strips.clear();
       // The body fades in over the last of the picture, and the lower strip with it.
       const vh = window.innerHeight;
       const covered = clamp((vh * 1.52 - (bottom - y)) / (vh * 0.4));
@@ -233,7 +234,7 @@ export default function Hero() {
         const x = Math.max(player.x, 0);
         const behind = Math.abs(place(target) - place(x));
         const i = Math.min(Math.floor(place(x)), LAST);
-        const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * (soft ? 1 : 1.4) * (1 + Math.max(behind - 1.2, 0));
+        const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
         busy = player.tick(target, dt, cap, from, late);
         if (player.live) {
           box.dataset.on = "";
@@ -259,10 +260,9 @@ export default function Hero() {
       const said = say(now);
       const climb = climbAt();
       if (warm !== climb) {
-        const rise = soft ? 0.9 : 0.45;
         // A fast swipe still shows them climbing; out of sight they wait where they will be met.
         const seen = words[LAST].hasAttribute("data-on");
-        if (seen) warm += clamp(climb - warm, -dt / rise, dt / rise);
+        if (seen) warm += clamp(climb - warm, -dt / 0.45, dt / 0.45);
         else if (beat !== LAST) warm = beat < 0 ? 1 : 0;
         show(warm);
         busy ||= seen && warm !== climb;
@@ -281,24 +281,8 @@ export default function Hero() {
       player?.rest();
     };
 
-    /** On touch screens one swipe moves one stop. Past the last one the page scrolls freely. */
-    const arm = () => root.toggleAttribute("data-beats", !!player && snaps.matches && y < LAST * step - 2);
-    const rested = () => {
-      quiet = true;
-      // Chrome jumps to a stop the moment snapping is switched on, so the page glides there first. It is only
-      // ever off here on the way back up, so the stop is the next one up unless the last was hardly left.
-      const near = Math.floor(y / step + 0.15) * step;
-      if (soft && player && snaps.matches && !root.hasAttribute("data-beats") && y < LAST * step - 2) {
-        if (!touching && Math.abs(y - near) > 2) window.scrollTo({ top: near, behavior: "smooth" });
-        else if (!touching) arm();
-      } else arm();
-      run();
-    };
     const follow = (at: number) => {
       y = at;
-      quiet = false;
-      clearTimeout(settle);
-      settle = window.setTimeout(rested, 120);
       const pos = y / step;
       const was = beat;
       const over = (y - exit) / Math.max(travel - exit, 1);
@@ -324,7 +308,6 @@ export default function Hero() {
     };
     const fallBack = () => {
       drop();
-      root.removeAttribute("data-beats");
       strips.clear();
       tr.dataset.still = "";
       setStill(true);
@@ -342,7 +325,6 @@ export default function Hero() {
       const mine = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, stops[LAST + 1], fallBack);
       player = mine;
       mine.onWake = run;
-      if (soft) mine.follow = SOFT;
       show(warm);
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
       void mine.ready
@@ -357,7 +339,7 @@ export default function Hero() {
       }, 50);
       follow(window.scrollY);
       const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-      if (visit && visit.type !== "navigate") from = stops[Math.max(beat, 0)];
+      if (visit && visit.type !== "navigate") from = aim();
     };
 
     /** A phone turned on its side stays at the stop it was at. */
@@ -382,13 +364,6 @@ export default function Hero() {
       surround();
     });
     const hidden = () => (document.hidden ? stop() : run());
-    const touch = (e: TouchEvent) => {
-      touching = e.touches.length > 0;
-      if (touching || !onScreen) return;
-      clearTimeout(settle);
-      settle = window.setTimeout(rested, 120);
-    };
-    const touches = ["touchstart", "touchend", "touchcancel"] as const;
     const sizes = new ResizeObserver(() => {
       measure();
       follow(window.scrollY);
@@ -400,17 +375,14 @@ export default function Hero() {
     sizes.observe(st);
     sizes.observe(document.body);
     const off = onScroll(follow);
-    if (soft) touches.forEach((t) => document.addEventListener(t, touch, { passive: true }));
     document.addEventListener("visibilitychange", hidden);
     reduced.addEventListener("change", start);
     wide.addEventListener("change", turn);
     return () => {
       stop();
       off();
-      clearTimeout(settle);
       seen.disconnect();
       sizes.disconnect();
-      touches.forEach((t) => document.removeEventListener(t, touch));
       document.removeEventListener("visibilitychange", hidden);
       reduced.removeEventListener("change", start);
       wide.removeEventListener("change", turn);
@@ -418,7 +390,6 @@ export default function Hero() {
       strips.clear();
       delete root.dataset.hero;
       root.removeAttribute("data-intro");
-      root.removeAttribute("data-beats");
     };
   }, []);
 

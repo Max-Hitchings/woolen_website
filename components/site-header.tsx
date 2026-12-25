@@ -89,7 +89,6 @@ export default function SiteHeader({ overFilm = false }: { overFilm?: boolean })
     const target = path === "/" && href.startsWith("/#") && document.getElementById(href.slice(2));
     if (!target) return;
     e.preventDefault();
-    document.documentElement.removeAttribute("data-beats");
     history.pushState(null, "", href);
     target.scrollIntoView({ behavior: "instant" });
   };

@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: Removed the stops from the opening on phones, and the settling of the picture in the opening and closing on every device. Scroll and picture are now one continuous move. The temperatures hold for 1.5 screens on phones instead of 1.2.
+- Why: Max found it jumpy on Android and iPhone: a swipe that did not reach the next stop was pulled back.
+- Follow-up: Do not bring scroll snapping back. This replaces the entries below about stops.
+
 - Change: Rebuilt the homepage opening around five stops and two versions of every film, a quick one for the whole shot and a sharp one on top.
 - Why: On a phone, scrolling straight after the page opened missed the first animation and then jumped, because 15 MB of film had to arrive in order. The whole shot can now be drawn after 0.45 MB.
 - Follow-up: Make both versions with `render/scripts/shrink.py`; keep file names tied to content, because they are cached for a year.
