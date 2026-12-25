@@ -43,6 +43,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - The homepage opening is the exception. `lib/film-player.ts` draws pre-rendered films from `public/hero/` with WebGL, filling in the moments between rendered frames. Upright and wide screens have their own films.
 - Every film exists twice (`lib/films.ts`). The quick one is small, holds every fourth frame and is loaded first; all of it stays on the graphics chip, so any scroll position can be drawn at once. The sharp one is decoded around the playhead and fades in on top. The picture always travels to where the scroll is and never jumps.
 - `lib/film-reel.ts` loads a film and resumes after a dropped connection, `lib/film-worker.ts` decodes off the main thread with WebCodecs, `lib/opening.ts` places the picture and the floors under the words, `lib/scroll.ts` is the one scroll listener. The first quick film is requested by a small inline script before React starts.
+- Fine stitching is lost in the films, so at the temperatures `still-*-4.webp` fades in over the resting picture. Render it from the same frame as the last stop, or the two will not line up.
 - Reduced motion, data saver and browsers without WebCodecs get one captioned still per stop.
 - `--step` and `--hold` in `app/globals.css` set how far apart the stops are and how long the temperatures stay. Keep `--hold` longer than a hard swipe on phones.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.

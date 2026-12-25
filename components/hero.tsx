@@ -249,7 +249,7 @@ export default function Hero() {
       }
       const said = say(now);
       if (words[LAST].hasAttribute("data-on") && warm < 1) {
-        warm = Math.min(warm + dt / 0.6, 1);
+        warm = Math.min(warm + dt / 0.45, 1);
         degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - warm) ** 3)))));
         busy ||= warm < 1;
       }

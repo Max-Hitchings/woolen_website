@@ -7,7 +7,7 @@
 
 - Change: The temperatures stay on screen for about two screens of scroll after their stop, and on phones appear without waiting for the picture.
 - Why: Max found them easy to scroll past.
-- Follow-up: Keep `--hold` longer than a hard swipe.
+- Follow-up: Keep `--hold` longer than a hard swipe on phones. This replaces the 2.7-screen scroll map from pull request 7.
 
 - Change: Removed the seam that ran down the page, the waitlist bar and the framed photo; one header, footer, form, join dialog and grid now serve every page.
 - Why: The seam forced uneven margins and empty stretches. The strip and the brim photo keep the actual-size idea.
