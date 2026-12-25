@@ -1,4 +1,33 @@
 /* The homepage. The opening and ending are styled in opening.module.css, the rest in body.module.css. */
 .home {
   overflow-x: clip;
+  /* The empty air above the hat as the closing shot begins. The shot starts this much higher,
+     so the hat follows the last words at the page's usual gap. The picture covers the screen,
+     and in the frame it starts on the crown stands 34.4% down it (21.7% in the wide one). */
+  --tall: max(100lvh, 100vw * 2622 / 1206);
+  --lap: calc((100lvh - var(--tall)) * 0.82 + var(--tall) * 0.344);
+}
+
+@media (min-aspect-ratio: 5/8) {
+  .home {
+    --lap: calc((100lvh - var(--tall)) * 0.6 + var(--tall) * 0.344);
+  }
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .home {
+    --tall: max(100lvh, 100vw * 9 / 16);
+    --lap: calc((100lvh - var(--tall)) * 0.5 + var(--tall) * 0.217);
+  }
+}
+
+/* A still stands on its own. */
+.home:has(> :global(#closing[data-still])) {
+  --lap: 0px;
+}
+
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .home {
+    --lap: 0px;
+  }
 }

@@ -30,6 +30,8 @@ export default function Closing() {
     let player: FilmPlayer | undefined;
     let y = window.scrollY;
     let [top, travel, vh] = [0, 1, 1];
+    /** Where the last words before the shot, which scroll up over its first moments, have left the screen. */
+    let clear = 0;
     let raf = 0;
     let last = 0;
     /** How the picture moves aside for the form on phones, once the hat is down. */
@@ -38,6 +40,7 @@ export default function Closing() {
 
     const measure = () => {
       top = sec.getBoundingClientRect().top + window.scrollY;
+      clear = sec.previousElementSibling!.lastElementChild!.getBoundingClientRect().bottom + window.scrollY;
       vh = window.innerHeight;
       travel = Math.max(sec.offsetHeight - st.offsetHeight, 1);
       aside = { dy: 0, scale: 1, at: 0 };
@@ -97,12 +100,16 @@ export default function Closing() {
         put(st, "--edge-top", light ? "var(--cream)" : "transparent");
         words.toggleAttribute("data-on", down > (words.hasAttribute("data-on") ? 0.5 : 0.72));
       }
-      const under = y > top - 36;
       const tone = light ? "light" : "dark";
-      if (under) root.dataset.closing = root.dataset.hero = tone;
-      else if (root.hasAttribute("data-closing")) {
-        delete root.dataset.closing;
+      // On a quick scroll back up the room can still be dark when those words return.
+      sec.toggleAttribute("data-dark", !!player && !light);
+      const near = y > top - vh;
+      // The header stays solid until the words have passed behind it.
+      if (y > Math.max(top - 36, clear)) root.dataset.closing = root.dataset.hero = tone;
+      else if (near || root.hasAttribute("data-closing")) {
         delete root.dataset.hero;
+        if (near && light) root.dataset.closing = tone;
+        else delete root.dataset.closing;
       }
       // The form scrolls away under the header once the pinned part is over.
       root.toggleAttribute("data-closing-out", y > top + travel + 24);
@@ -117,6 +124,7 @@ export default function Closing() {
     const drop = () => {
       player?.destroy();
       player = undefined;
+      sec.removeAttribute("data-dark");
     };
     const fallBack = () => {
       drop();

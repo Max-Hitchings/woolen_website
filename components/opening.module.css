@@ -382,6 +382,8 @@
   position: relative;
   /* One screen plays the shot, the rest holds the form (HOLD in closing.tsx). */
   height: calc(100lvh + 170svh);
+  /* Up behind the last words, see home.module.css. */
+  margin-top: calc(var(--lap) * -1);
   background: var(--cream);
 }
 

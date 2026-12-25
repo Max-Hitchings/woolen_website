@@ -7,9 +7,10 @@
   z-index: 2;
   margin-top: -52svh;
   padding: calc(40svh + 48px) var(--edge) var(--gap);
+  /* Clear at the foot, where the closing shot already stands behind it. */
   background:
     linear-gradient(rgb(245 240 235 / 0), var(--cream)) 0 0 / 100% 40svh no-repeat,
-    linear-gradient(var(--cream), var(--cream)) 0 calc(40svh - 1px) / 100% calc(100% - 40svh + 1px) no-repeat;
+    linear-gradient(var(--cream), var(--cream)) 0 calc(40svh - 1px) / 100% calc(100% - 40svh + 1px - var(--lap)) no-repeat;
   font: var(--t-body);
 }
 
@@ -160,11 +161,19 @@
   max-width: none;
   height: auto;
   margin: 0 calc(var(--edge) * -1) 40px;
-  filter: saturate(0.82) contrast(0.97);
 }
 
 .founders .lead {
   margin-top: 16px;
+}
+
+/* The last words pass over the start of the closing shot, and cannot be read over its dark room. */
+.quote {
+  transition: opacity 0.25s;
+}
+
+.body:has(+ :global(#closing[data-dark])) .quote {
+  opacity: 0;
 }
 
 .quote blockquote {
