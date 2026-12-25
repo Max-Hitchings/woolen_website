@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { createHash } from "node:crypto";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const META_GRAPH_API_VERSION = "v22.0";
+const META_TIMEOUT_MS = 10_000;
 
 function hashValue(value: string) {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
@@ -66,6 +67,7 @@ async function sendMetaLeadEvent({
         ...payload,
         access_token: accessToken,
       }),
+      signal: AbortSignal.timeout(META_TIMEOUT_MS),
     }
   );
 
@@ -82,6 +84,20 @@ async function sendMetaLeadEvent({
   if (!metaResponse.ok) {
     console.error("Meta Conversions API error:", metaResponse.status, metaResponseText);
   }
+}
+
+// Runs after the response is sent, so Meta being slow or unreachable never affects a signup.
+function queueMetaLeadEvent(event: Parameters<typeof sendMetaLeadEvent>[0]) {
+  after(async () => {
+    try {
+      await sendMetaLeadEvent(event);
+    } catch (error) {
+      console.error("Meta Conversions API request failed:", {
+        eventId: event.eventId,
+        error,
+      });
+    }
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -134,7 +150,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (loopsRes.status === 409) {
-      await sendMetaLeadEvent({ email, eventId, request });
+      queueMetaLeadEvent({ email, eventId, request });
       return NextResponse.json({ success: true });
     }
 
@@ -146,7 +162,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await sendMetaLeadEvent({ email, eventId, request });
+    queueMetaLeadEvent({ email, eventId, request });
 
     return NextResponse.json({ success: true });
   } catch {

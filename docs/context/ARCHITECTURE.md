@@ -45,6 +45,7 @@ The homepage is assembled in `app/page.tsx` from focused section components in `
 - The waitlist form generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
 - The API validates request shape and email format, creates or reuses a Loops contact, and returns JSON success or error responses.
 - On successful or duplicate Loops responses, the API also sends a Meta Conversions API `Lead` event with the same `event_id` used by the browser event so Meta can deduplicate both signals.
+- The Meta request runs after the signup response is sent, with a 10 second timeout. Its replies and failures are logged and never change what the visitor sees; only validation and Loops failures return an error.
 - The API enriches Meta server events with hashed email plus request-derived matching fields such as IP address, user agent, and `_fbp` / `_fbc` cookies when available.
 
 ## Where Future Features Should Go
