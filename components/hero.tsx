@@ -161,7 +161,9 @@ export default function Hero() {
       // Once the scroll rests, so does the picture: at a stop, never on the way.
       if (quiet) return stops[Math.max(beat, 0)];
       const i = Math.min(Math.floor(pos), LAST - 1);
-      return lerp(stops[i], stops[i + 1], ease(clamp((pos - i - 0.2) / 0.6)));
+      // Each stop holds for a little scroll either side; the first gives way at once, so the page answers the first touch.
+      const hold = i ? 0.2 : 0.03;
+      return lerp(stops[i], stops[i + 1], ease(clamp((pos - i - hold) / (0.8 - hold))));
     };
 
     const say = (now: number) => {
@@ -201,7 +203,8 @@ export default function Hero() {
 
     const frame = (now: number) => {
       raf = 0;
-      const dt = clamp((now - last) / 1000, 0, 0.1);
+      // After a late refresh the picture goes on from where it was, rather than leaping to where it should be.
+      const dt = clamp((now - last) / 1000, 0, 0.034);
       last = now;
       let busy = false;
       if (player) {

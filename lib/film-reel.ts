@@ -76,17 +76,21 @@ export class Reel {
 
   private static all = new Map<string, Reel>();
   /** Every film is fetched once, however many canvases show it. */
-  static of(url: string) {
+  static of(url: string, after?: Reel) {
     let reel = Reel.all.get(url);
     if (!reel) {
-      Reel.all.set(url, (reel = new Reel(url)));
+      Reel.all.set(url, (reel = new Reel(url, after)));
       reel.done.catch(() => Reel.all.delete(url));
     }
     return reel;
   }
 
-  private constructor(private url: string) {
-    this.done = this.load();
+  private constructor(
+    private url: string,
+    /** The film that goes first, so that the two do not share the line. */
+    after?: Reel,
+  ) {
+    this.done = after ? after.done.catch(() => {}).then(() => this.load()) : this.load();
   }
 
   /** The file's bytes in order, resumed where they stopped. */

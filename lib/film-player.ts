@@ -110,9 +110,15 @@ void main(){
 /** Red of the page's cream, which the film's own cream is brought up to. */
 const CREAM = 245;
 
+/** The small films of the whole shot, one after the other. */
+function quickReels({ quick: [first, second] }: Format) {
+  const hero = Reel.of(first);
+  return [hero, Reel.of(second, hero)];
+}
+
 /** Starts reading and unpacking the quick films, before there is anywhere to draw them. */
 export function readAhead(format: Format) {
-  format.quick.forEach((url) => void Reel.of(url).done.catch(() => {}));
+  quickReels(format).forEach((reel) => void reel.done.catch(() => {}));
 }
 
 type Frame = { tex: WebGLTexture[]; nv12: boolean; full: boolean; packed: boolean };
@@ -166,7 +172,7 @@ export class FilmPlayer {
     host.append(canvas);
     this.parts = until > format.last[0] ? 2 : 1;
     this.across = format.across;
-    this.quick = format.quick.slice(0, this.parts).map(Reel.of);
+    this.quick = quickReels(format).slice(0, this.parts);
     this.quick[0].done.catch((e) => this.fail((e as Error).message));
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onRestored);

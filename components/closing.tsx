@@ -55,7 +55,7 @@ export default function Closing() {
 
     const frame = (now: number) => {
       raf = 0;
-      const dt = clamp((now - last) / 1000, 0, 0.1);
+      const dt = clamp((now - last) / 1000, 0, 0.034);
       last = now;
       const p = clamp((y - top) / travel);
       const full = away();
