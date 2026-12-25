@@ -139,11 +139,13 @@ function dress(stage: HTMLElement, u: number, aim: number, light: boolean) {
   const grow = ramp(v, 0.34, 0.8);
   const goal = wide ? (h - tall * zoom) * 0.36 : 64 + (room - tall * zoom) * 0.46;
   const end = ((h - ih) * py1) / 100 + rest.crown * ih;
-  const dy = clamp(goal - end, -end, Math.max(0, end * (zoom - 1))) * grow;
+  const scale = 1 + (zoom - 1) * grow;
+  // Never so far down that the picture's top edge comes into view.
+  const dy = Math.min(clamp(goal - end, -end, Math.max(0, end * (zoom - 1))) * grow, crown * (scale - 1));
   // And the brim is lifted clear of its caption; the film's own cream shows below it.
   const lift = wide ? 0 : 30 * ramp(u, 0.4, 0.47) * (1 - ramp(u, 0.63, 0.72));
   const move = grow
-    ? `translateY(${dy}px) scale(${1 + (zoom - 1) * grow})`
+    ? `translateY(${dy}px) scale(${scale})`
     : lift
       ? `translateY(${-lift}px)`
       : "none";
