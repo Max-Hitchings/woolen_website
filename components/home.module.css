@@ -215,6 +215,11 @@
   color: var(--off-white);
 }
 
+.stage .cta[data-shaded] .button {
+  background: var(--off-white);
+  color: var(--charcoal);
+}
+
 .veil {
   position: absolute;
   inset: 0;

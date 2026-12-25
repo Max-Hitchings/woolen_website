@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: The temperatures in the opening now stay on screen for 2.7 screens of scroll, reach 95 and 77 degrees early, and on phones follow the scroll instead of waiting for the film.
+- Why: Max found the section easy to scroll past on a phone. It was up for about one screen, less than one swipe travels.
+- Follow-up: Keep the section longer than one hard swipe (about 2.5 screens) if the scroll map changes.
+
 - Change: Replaced the homepage sections after the hero with the "Actual Size" redesign, and extended the hero with a second film in which the hat rises from 77 to 95 degrees.
 - Why: One idea, the real hat at its real size, carries the page from the opening shot to the waitlist.
 - Follow-up: The temperatures rest on one study, cited in the footer; keep the two together.

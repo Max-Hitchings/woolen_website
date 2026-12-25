@@ -27,9 +27,13 @@ const ROOM = 20;
 const CREAM = [245, 240, 235];
 const NIGHT = [27, 15, 8];
 
-/** Scroll in hundredths of a screen against shot time. The track is LENGTH long. */
-const MAP = [[0, 0], [470, 1], [640, 1.84], [694, 1.86], [732, 2]];
-const LENGTH = 745;
+/**
+ * Scroll in hundredths of a screen against shot time. The track is LENGTH long.
+ * The temperatures stay up for 2.7 screens, more than a hard swipe on a phone
+ * travels, so nobody can carry past them without stopping there.
+ */
+const MAP = [[0, 0], [470, 1], [530, 1.5], [545, 1.6], [815, 1.84], [839, 1.86], [877, 2]];
+const LENGTH = 890;
 /** Shot time of the picture that stands for the return where no film plays. */
 const RETURN_STILL = 1.845;
 
@@ -95,6 +99,10 @@ function dress(stage: HTMLElement, u: number, aim: number, light: boolean) {
   const part = (name: string) => stage.querySelector<HTMLElement>(`[data-part="${name}"]`);
   const wide = matchMedia(WIDE).matches;
   const v = clamp(u - 1);
+  /** On phones the temperatures follow the scroll, so they never wait for a film that is late. */
+  const seen = wide ? v : clamp(aim - 1);
+  const gone = 1 - ramp(seen, 0.86, 0.885);
+  const words = ramp(seen, 0.5, 0.6);
   const w = stage.clientWidth;
   const h = stage.clientHeight;
   /** Height of the whole picture, which covers the stage. */
@@ -110,7 +118,7 @@ function dress(stage: HTMLElement, u: number, aim: number, light: boolean) {
     const { from, to } = CAPTIONS[i];
     const inn = ramp(u, from, from + 0.035);
     const off = ramp(u, to - 0.03, to);
-    show(el, inn * (1 - off), (1 - inn) * 14 - off * 10);
+    show(el, inn * (1 - off) * (1 - words), (1 - inn) * 14 - off * 10);
   });
   stage.dataset.tone = light ? "light" : "dark";
 
@@ -155,17 +163,17 @@ function dress(stage: HTMLElement, u: number, aim: number, light: boolean) {
   });
   stage.style.background = lift ? "#f0ece7" : "";
 
-  const gone = 1 - ramp(v, 0.86, 0.885);
-  const words = ramp(v, 0.5, 0.6);
   show(heat, words * gone, (1 - words) * 14);
   // Both arrive together, the air at your head always ahead.
-  const warm = ramp(v, 0.55, 0.83);
+  const warm = ramp(seen, 0.52, 0.64);
   heat.querySelectorAll("b").forEach((el, i) => {
     const now = String(Math.round(lerp(ROOM, HEAT[i].to, warm)));
     if (el.textContent !== now) el.textContent = now;
   });
-  const shade = ramp(v, 0.42, 0.58) * gone;
+  const shade = ramp(seen, 0.42, 0.58) * gone;
   part("shade")!.style.opacity = String(shade);
+  // The words can be up while a late film is still on its light part.
+  cta.toggleAttribute("data-shaded", shade > 0.5);
   show(cta, Math.min(1 - ramp(v, 0.86, 0.9), 1 - ramp(aim - 1, 0.88, 0.95)));
   return shade;
 }
