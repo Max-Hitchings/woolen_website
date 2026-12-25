@@ -42,7 +42,7 @@ body {
 /* Homepage hero: a tall track with one pinned stage. Lengths use the small and
    large viewport units so Safari's toolbar can come and go without a resize. */
 .hero-track {
-  height: calc(100lvh + 745svh);
+  height: calc(100lvh + 890svh);
 }
 
 .hero-track[data-still] {
