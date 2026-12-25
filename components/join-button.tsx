@@ -3,7 +3,7 @@
 import s from "./home.module.css";
 
 /** Goes to the waitlist form in the buy section and puts the cursor in it. */
-export default function JoinLink() {
+export default function JoinButton() {
   return (
     <a
       href="#waitlist"

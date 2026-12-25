@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { canPlayFilm, HeroFilm } from "@/lib/hero-film";
 import { hatAt } from "@/lib/return-path";
-import JoinLink from "./join-link";
+import JoinButton from "./join-button";
 import s from "./home.module.css";
 
 /**
@@ -391,7 +391,7 @@ export default function Hero() {
             <Heat />
           </div>
           <div data-part="cta" className={s.cta}>
-            <JoinLink />
+            <JoinButton />
           </div>
         </div>
         <div ref={veil} className={s.veil} />
@@ -414,7 +414,7 @@ export default function Hero() {
             <Heat />
           </div>
           <div data-part="cta" className={s.cta}>
-            <JoinLink />
+            <JoinButton />
           </div>
         </div>
       </div>

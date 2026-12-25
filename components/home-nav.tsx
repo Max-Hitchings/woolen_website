@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import JoinLink from "./join-link";
+import JoinButton from "./join-button";
 import s from "./home.module.css";
 
 /** The homepage header, and the bar that keeps the waitlist in reach between the two forms. */
@@ -54,7 +54,7 @@ export default function HomeNav() {
         <span>
           <b>The Sauna Hat</b>£45
         </span>
-        <JoinLink />
+        <JoinButton />
       </div>
     </>
   );

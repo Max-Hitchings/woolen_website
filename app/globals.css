@@ -8,6 +8,33 @@
   --charcoal: #2A2420;
   --off-white: #FAF8F5;
   --muted-gold: #B8A48C;
+  /* Small text on cream, and the one dark: the film's own floor. */
+  --brown: #74604a;
+  --night: #1a110c;
+
+  /* One left edge and one type scale for every page. */
+  --edge: 24px;
+  --serif: var(--font-cormorant-garamond), Georgia, serif;
+  --t-hero: 300 42px/1.05 var(--serif);
+  --t-h2: 300 42px/1.05 var(--serif);
+  --t-caption: 400 26px/1.2 var(--serif);
+  --t-h3: 400 26px/1.2 var(--serif);
+  --t-lead: 300 16px/1.6 var(--font-dm-sans), sans-serif;
+  --t-body: 300 16px/1.6 var(--font-dm-sans), sans-serif;
+  --t-small: 400 13px/1.5 var(--font-dm-sans), sans-serif;
+}
+
+@media (min-width: 760px) {
+  :root {
+    --edge: max(5vw, calc((100vw - 1520px) / 2));
+    --t-hero: 300 clamp(60px, 6.4vw, 112px)/0.98 var(--serif);
+    --t-h2: 300 clamp(44px, 4.6vw, 80px)/1.02 var(--serif);
+    --t-caption: 400 clamp(30px, 3.1vw, 54px)/1.08 var(--serif);
+    --t-h3: 400 clamp(26px, 2vw, 34px)/1.15 var(--serif);
+    --t-lead: 300 clamp(18px, 1.4vw, 22px)/1.5 var(--font-dm-sans), sans-serif;
+    --t-body: 400 clamp(16px, 1.18vw, 18px)/1.6 var(--font-dm-sans), sans-serif;
+    --t-small: 400 14px/1.5 var(--font-dm-sans), sans-serif;
+  }
 }
 
 @theme inline {
