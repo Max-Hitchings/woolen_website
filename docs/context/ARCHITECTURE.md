@@ -18,6 +18,7 @@ The homepage is assembled in `app/page.tsx`:
 - `site-header.tsx` - the one header for every page, with the phone menu
 - `hero.tsx` - the opening: one shot with five moments (intro, wool, brim, thread, heat)
 - `home-body.tsx` - actual size, product with the main waitlist form, questions, founders, quote
+- `pick-up.tsx` - the live hat, between actual size and product; `room-link.tsx` opens it in the phone's camera
 - `closing.tsx` - the opening shot played backwards, ending on a second waitlist form
 - `site-footer.tsx` - the one footer; the source for the temperatures is in `source.tsx`
 
@@ -47,6 +48,10 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - Reduced motion, data saver and browsers without WebCodecs get one captioned still per stop.
 - `--step`, `--linger` (the hold at the stitching) and `--hold` in `app/globals.css` set how far apart the moments are and how long the temperatures stay. There is no scroll snapping. `--hold` has to outlast the climb of the temperatures, 0.2 screens past their moment on phones and 0.4 on wide screens.
 - Android: the header sets `theme-color`, so Chrome's bars follow the picture. The strips in `lib/strips.ts` are for iPhone only.
+- The live hat is separate from the films. `lib/hat-view.ts` draws it with WebGL and is fetched, with 0.3 MB of data from `public/hat/`, only when the section is about a screen away. `lib/hat-model.ts` unfolds the shape from a stored quarter. Light is stored per point as 16 numbers (how much of the sky it sees, and what the wool passes on), so shadows and the glow inside stay right as it turns. It draws only while something moves, and lowers its resolution if frames come late.
+- An upright swipe on the live hat scrolls the page; a sideways one turns it. Keep `touch-action: pan-y`.
+- `public/hat/woolen-sauna-hat.usdz` is for Apple's camera view and `.glb` for Android's. Both are in real metres. The code for desktop visitors, `code.svg`, opens `https://www.wearwoolen.com/#pick-up`.
+- To rebuild the live hat after a change to its pattern: `live_tile.py`, `live_hat.py`, then `live_room.py` in `render/scripts/`. They need no graphics card and take about two minutes.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow

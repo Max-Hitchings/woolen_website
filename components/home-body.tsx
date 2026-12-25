@@ -1,5 +1,6 @@
 import Image from "next/image";
 import HomeWaitlistForm from "./home-waitlist-form";
+import PickUp from "./pick-up";
 import s from "./body.module.css";
 
 const SPECS = [
@@ -45,6 +46,8 @@ export default function HomeBody() {
           299 stitches, 73 centimetres round.
         </p>
       </section>
+
+      <PickUp />
 
       <section id="product" className={s.product}>
         <Image

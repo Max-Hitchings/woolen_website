@@ -1,0 +1,158 @@
+/* The live hat. On phones the picture runs from edge to edge between its words. */
+.section {
+  scroll-margin-top: 60px;
+}
+
+.words p {
+  max-width: 30em;
+  margin-top: 16px;
+  font: var(--t-lead);
+}
+
+.stage {
+  position: relative;
+  height: min(100vw, 74svh);
+  margin: 8px calc(var(--edge) * -1) 0;
+  cursor: grab;
+  /* An upright swipe still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stage[data-held] {
+  cursor: grabbing;
+}
+
+.stage img,
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.stage canvas {
+  animation: arrive 0.4s both;
+}
+
+.stage[data-live] img {
+  opacity: 0;
+  transition: opacity 0.2s 0.15s;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--sand);
+}
+
+.views button {
+  min-height: 48px;
+  margin-bottom: -1px;
+  border-bottom: 1px solid transparent;
+  color: var(--brown);
+  font: 400 15px/1.2 var(--font-dm-sans), sans-serif;
+  cursor: pointer;
+  transition: color 0.25s, border-color 0.25s;
+}
+
+.views button[aria-pressed="true"] {
+  border-color: var(--charcoal);
+  color: var(--charcoal);
+}
+
+.text {
+  min-height: 3.2em;
+  margin-top: 16px;
+  font: var(--t-lead);
+}
+
+.room {
+  display: grid;
+  gap: 12px;
+  min-height: 84px;
+}
+
+.room p {
+  color: var(--brown);
+  font: var(--t-small);
+  text-align: center;
+}
+
+.open {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--charcoal);
+  border-radius: 3px;
+  font: 500 14px/1.2 var(--font-dm-sans), sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.section :focus-visible {
+  outline: 2px solid var(--brown);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .views button:hover {
+    color: var(--charcoal);
+  }
+}
+
+@media (min-width: 760px) {
+  .section {
+    grid-template-rows: auto 1fr;
+    align-items: end;
+    scroll-margin-top: 104px;
+  }
+
+  .stage {
+    grid-column: 1 / 9;
+    grid-row: 1 / 3;
+    height: clamp(460px, 52vw, min(860px, calc(100svh - 120px)));
+    margin: 0 24px 0 calc(var(--edge) * -1);
+  }
+
+  .words {
+    grid-column: 9 / 13;
+    align-self: start;
+  }
+
+  .words p {
+    margin-top: 24px;
+  }
+
+  .controls {
+    grid-column: 9 / 13;
+  }
+
+  .room p {
+    text-align: left;
+  }
+
+  .room:has(img[width]) {
+    grid-template-columns: 96px minmax(0, 24em);
+    align-items: center;
+    gap: 20px;
+    min-height: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage canvas {
+    animation: none;
+  }
+}
