@@ -1,5 +1,14 @@
 # Recent Decisions
 
+## 2026-12-25
+- Change: Replaced the homepage sections after the hero with the "Actual Size" redesign, and extended the hero with a second film in which the hat rises from 77 to 95 degrees.
+- Why: One idea, the real hat at its real size, carries the page from the opening shot to the waitlist.
+- Follow-up: The temperatures rest on one study, cited in the footer; keep the two together.
+
+- Change: Homepage copy no longer uses the word "felt".
+- Why: Max's decision; "wool" is the plainer word. The science and materials pages keep it.
+- Follow-up: Keep new homepage copy to "wool".
+
 ## 2026-12-23
 - Change: Built the hero as a pre-rendered film in its own `.film` format instead of a scrubbed video or live 3D.
 - Why: Individual wool fibres are far too heavy to draw live on a phone, and iPhone Safari cannot scrub a normal video smoothly. The format carries the hat's motion alongside the frames, so any scroll position can be drawn at 60 fps from about 170 frames.

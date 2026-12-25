@@ -1,13 +1,13 @@
 # Project State
 
 ## Last Updated
-2026-03-29
+2026-12-25
 
 ## Current Repo Purpose
 This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product as desirable and effectively sold out, educate visitors on why sauna hats matter, and capture waitlist demand.
 
 ## Implemented
-- Homepage assembled from dedicated section components: nav, hero, education, lifestyle/benefits, product card, trust signals, founders section, waitlist section, and footer.
+- Homepage: scroll-driven opening, a body with the brim's seam running down it at life size (five-millimetre strip, buy section, founders, questions, testimonial), a closing shot and footer.
 - Supporting content pages are present for `our-story`, `the-science`, `our-materials`, `contact`, `shipping`, and `returns`.
 - Shared content pages use a common `ContentPageShell` wrapper with a consistent header, optional waitlist section, and footer.
 - The shared header wordmark links back to `/`, giving users a consistent way to return to the homepage.
@@ -20,7 +20,7 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The root layout suppresses hydration warnings on `<body>` so extension-injected body attributes do not trigger false-positive hydration mismatch errors during development.
 - The root layout now wraps the global Meta Pixel client component in a React `Suspense` boundary so Next.js 16 can prerender `/_not-found` without `useSearchParams()` causing a CSR bailout build error.
 - Next.js development config explicitly allows requests from `192.168.0.15` via `allowedDevOrigins`, supporting LAN-based local testing against the dev server.
-- The homepage hero is a scroll-driven film of the sauna hat, with separate compositions for upright and wide screens, three short captions and the waitlist link on screen throughout. Reduced motion and unsupported browsers get its opening frame as a still.
+- The homepage opening is one scroll-driven shot made of two films, with separate compositions for upright and wide screens: the hat, its brim and logo close up, then the hat rising in the sauna while two temperatures climb. Reduced motion and unsupported browsers get a still for each film.
 
 ## Placeholder / Incomplete
 - Social proof appears to rely on placeholder-style content rather than production testimonials or partner proof.
@@ -41,9 +41,9 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 
 ## Current Content / Design Status
 - The site direction is established as calm, premium, and editorial rather than startup-like.
-- The homepage already uses real imagery from `public/images/` instead of neutral placeholders.
-- The homepage now includes a founders introduction section using `public/images/founders.jpg` and brief personal-first copy for Max and Jack.
-- The homepage lifestyle/benefits section now uses the more explicit line "Longer sessions, deeper recovery." to frame one of the core product benefits in a restrained, recovery-oriented tone.
+- The homepage already uses real imagery from `public/images/` and renders in `public/home/` instead of neutral placeholders.
+- The founders section shows a photo print of Max and Jack held under the seam, with a short personal line.
+- Homepage copy says "wool", not "felt".
 - The contact, shipping, and returns pages now consistently direct support enquiries to `hello@wearwoolen.com`.
 - The sold-out framing and waitlist CTA pattern are present across the experience.
 - Brand and layout direction are established, but production-ready proof, integrations, and final launch polish are still in progress.

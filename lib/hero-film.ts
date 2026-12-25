@@ -541,6 +541,8 @@ export class HeroFilm {
       i++;
       t = 0;
     }
+    // So close to a frame that `has` did not ask for the next one.
+    if (t < 0.002) t = 0;
     const sig = `${i}:${t.toFixed(3)}`;
     if (sig === this.drawn) return;
     const [s0, s1] = this.slots;
