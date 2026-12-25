@@ -281,6 +281,90 @@
   }
 }
 
+/* The first screen, upright: the whole hat stands in the middle of the room between the
+   header and the words, as large as that room allows. Worked out here rather than in
+   script, so the first paint is already right; `--open` in lib/opening.ts then hands
+   the hat over to the film as the scroll begins. */
+@media not all and (min-aspect-ratio: 1/1) {
+  .stage[data-scene="0"] {
+    /* Height of the words, and the least the picture may shrink. */
+    --words: 232px;
+    --least: 1;
+    --py: 0.82;
+    /* The picture covers the stage, and the hat stands from 31% to 56.6% of its height. */
+    --tall: max(100lvh, 100vw * 2622 / 1206);
+    --hat: calc(var(--tall) * 0.256);
+    --middle: calc((100lvh - var(--tall)) * var(--py) + var(--tall) * 0.438);
+    /* The clear part of the screen: from under the header to where the floor begins to darken. */
+    --from: 64px;
+    --clear: 60px;
+    --room: calc(100svh - 28px - var(--words) - var(--clear) - var(--from));
+    /* The tangent of the angle is the one way to divide a length by a length everywhere. */
+    --zoom: clamp(var(--least), tan(atan2(var(--room), var(--hat))), 1.14);
+  }
+
+  .stage[data-scene="0"] :is(img, canvas) {
+    transform-origin: 50% 0;
+    translate: 0 calc((var(--from) + var(--room) / 2 - var(--middle) * var(--zoom)) * var(--open, 1));
+    scale: calc(1 + (var(--zoom) - 1) * var(--near, var(--open, 1)));
+  }
+
+  @media (max-width: 339px) {
+    .stage[data-scene="0"] {
+      --words: 257px;
+    }
+  }
+
+  @media (min-width: 760px) {
+    .stage[data-scene="0"] {
+      --words: 280px;
+    }
+  }
+
+  @media (min-aspect-ratio: 5/8) {
+    .stage[data-scene="0"] {
+      --py: 0.6;
+    }
+  }
+
+  /* Folding phones are short and broad: the headline takes one line, the crown stands between
+     the wordmark and the menu, and the picture may be a little smaller than the screen, so it
+     fades out before its sides. */
+  @media (min-aspect-ratio: 5/8) and (min-width: 400px) and (max-width: 759px) {
+    .stage[data-scene="0"] {
+      --words: 188px;
+      --least: 0.8;
+      --from: 28px;
+      --clear: 30px;
+      /* Back to full size before the light studio, where a dark side would show. */
+      --near: clamp(0, var(--open, 1) * 2 - 1, 1);
+      --side: calc(clamp(0, (1 - var(--zoom)) * 20, 1) * var(--near) * 12%);
+    }
+
+    .stage[data-scene="0"] :is(img, canvas) {
+      mask-image: linear-gradient(to right, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent);
+    }
+
+    .stage[data-scene="0"][data-tone="dark"]::before {
+      height: 40px;
+    }
+
+    .intro > .floor {
+      inset-block-start: -36px;
+      background: linear-gradient(transparent, rgb(26 17 12 / 0.8) 24px, var(--night) 36px);
+    }
+
+    .intro h1 {
+      font-size: min(42px, (100vw - 2 * var(--edge)) / 9.4);
+      line-height: 44px;
+    }
+
+    .intro br {
+      display: none;
+    }
+  }
+}
+
 /* The closing shot */
 .closing {
   position: relative;

@@ -61,8 +61,7 @@ function Words({ beat, alone }: { beat: number; alone?: boolean }) {
         <div data-part="floor" className={s.floor} />
         <div>
           <h1>
-            Made for
-            <br />
+            Made for <br />
             modern rituals
           </h1>
           <p>The merino wool sauna hat. Protect your hair, skin and health. Extend every session.</p>

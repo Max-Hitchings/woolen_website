@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: On upright screens the first picture is framed so the whole hat, brim and embroidery included, stands in the middle of the space between the header and the headline, up to 14% larger. On folding phones the headline takes one line to make room.
+- Why: Max found the hat too hidden. On a Galaxy S22 Ultra the brim was lost in the dark behind the words, because the picture was placed by the size of the screen and not by the room the words leave.
+- Follow-up: If the words on the first screen change height, update `--words` in `opening.module.css`. Check a Galaxy at 360 pixels wide and a folded phone, which have the least room.
+
 - Change: Films are decoded in software on Android.
 - Why: On an Android emulator the video hardware returned one picture for many frames, which drew the hat twice and froze the scroll for up to a second.
 - Follow-up: Check on a real Android phone. If software is refused, the page falls back to whatever decoder there is.
