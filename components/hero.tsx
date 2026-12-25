@@ -171,7 +171,7 @@ export default function Hero() {
       const gap = Math.abs(stops[beat] - (stops[from < stops[beat] ? beat - 1 : beat + 1] ?? stops[beat]));
       // Words never wait long for the picture. On phones they have the foot of the screen to themselves; on
       // wide screens they stand beside the hat, and the lines of the temperatures belong to it.
-      const [near, limit] = !wide.matches ? [0.75, 250] : beat === LAST ? [0.28, 1500] : [0.45, 600];
+      const [near, limit] = !wide.matches ? [0.75, 120] : beat === LAST ? [0.28, 1500] : [0.45, 600];
       const there = beat >= 0 && (Math.abs(from - stops[beat]) <= gap * near || now - since > limit);
       let changed = false;
       for (const el of words) {
@@ -238,7 +238,7 @@ export default function Hero() {
       }
       const said = say(now);
       if (words[LAST].hasAttribute("data-on") && warm < 1) {
-        warm = Math.min(warm + dt / 1.1, 1);
+        warm = Math.min(warm + dt / 0.6, 1);
         degrees.forEach((el, n) => (el.textContent = String(Math.round(lerp(ROOM, HEAT[n].to, 1 - (1 - warm) ** 3)))));
         busy ||= warm < 1;
       }
