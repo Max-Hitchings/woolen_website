@@ -8,6 +8,33 @@
   --charcoal: #2A2420;
   --off-white: #FAF8F5;
   --muted-gold: #B8A48C;
+  /* Small text on cream, and the one dark: the film's own floor. */
+  --brown: #74604a;
+  --night: #1a110c;
+
+  /* One left edge and one type scale for every page. */
+  --edge: 24px;
+  --serif: var(--font-cormorant-garamond), Georgia, serif;
+  --t-hero: 300 42px/1.05 var(--serif);
+  --t-h2: 300 42px/1.05 var(--serif);
+  --t-caption: 400 26px/1.2 var(--serif);
+  --t-h3: 400 26px/1.2 var(--serif);
+  --t-lead: 300 16px/1.6 var(--font-dm-sans), sans-serif;
+  --t-body: 300 16px/1.6 var(--font-dm-sans), sans-serif;
+  --t-small: 400 13px/1.5 var(--font-dm-sans), sans-serif;
+}
+
+@media (min-width: 760px) {
+  :root {
+    --edge: max(5vw, calc((100vw - 1520px) / 2));
+    --t-hero: 300 clamp(60px, 6.4vw, 112px)/0.98 var(--serif);
+    --t-h2: 300 clamp(44px, 4.6vw, 80px)/1.02 var(--serif);
+    --t-caption: 400 clamp(30px, 3.1vw, 54px)/1.08 var(--serif);
+    --t-h3: 400 clamp(26px, 2vw, 34px)/1.15 var(--serif);
+    --t-lead: 300 clamp(18px, 1.4vw, 22px)/1.5 var(--font-dm-sans), sans-serif;
+    --t-body: 400 clamp(16px, 1.18vw, 18px)/1.6 var(--font-dm-sans), sans-serif;
+    --t-small: 400 14px/1.5 var(--font-dm-sans), sans-serif;
+  }
 }
 
 @theme inline {
@@ -20,10 +47,6 @@
   --color-muted-gold: var(--muted-gold);
   --font-sans: var(--font-dm-sans);
   --font-serif: var(--font-cormorant-garamond);
-}
-
-html {
-  scroll-behavior: smooth;
 }
 
 body {
@@ -39,84 +62,64 @@ body {
   color: var(--deep-brown);
 }
 
-/* Homepage hero: a tall track with one pinned stage. Lengths use the small and
-   large viewport units so Safari's toolbar can come and go without a resize. */
+/* Homepage opening: a tall track with one pinned stage. Lengths use the small and
+   large viewport units so Safari's toolbar can come and go without a resize.
+   Four steps lead from stop to stop, then the page slides over the last picture. */
 .hero-track {
-  height: calc(100lvh + 890svh);
+  --step: 80svh;
+  /* The temperatures finish climbing in the first third of this and hold for the rest. */
+  --hold: 120svh;
+  --edge-top: var(--night);
+  --edge-end: var(--night);
+  position: relative;
+  height: calc(100lvh + 4 * var(--step) + var(--hold) + 60svh);
+  background-color: var(--edge-end);
 }
 
+@media (min-aspect-ratio: 1/1) {
+  .hero-track {
+    --step: 100svh;
+    --hold: 90svh;
+  }
+}
+
+/* Every still stands on its own, and nothing slides over the last. */
 .hero-track[data-still] {
   height: auto;
 }
 
-.hero-track[data-still] > div {
-  position: relative;
+.hero-track[data-still] + * {
+  margin-top: 0;
+  background: var(--cream);
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (scripting: none) {
   .hero-track {
     height: auto;
   }
 
-  .hero-track > div {
-    position: relative;
+  .hero-track + * {
+    margin-top: 0;
+    background: var(--cream);
   }
 }
 
-/* On phones the picture slides up and down its own height as the shot goes on (--py). */
-.hero-picture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% var(--py, 82%);
-}
+/* One swipe, one stop. Set by the opening while it is on screen (see components/hero.tsx). */
+@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  html[data-beats] {
+    scroll-snap-type: y mandatory;
+  }
 
-/* Tablets see less of the tall picture, so they keep the part with the whole hat. */
-@media (min-aspect-ratio: 5/8) {
-  .hero-picture {
-    object-position: 50% var(--py, 60%);
+  html[data-beats]:has(input:focus) {
+    scroll-snap-type: none;
   }
 }
 
-@media (min-aspect-ratio: 1/1) {
-  .hero-picture {
-    object-position: 62% 50%;
-  }
-}
-
-/* The picture melts into one colour at each end, set frame by frame by the film.
-   Before the first scroll Safari paints the areas behind the Dynamic Island and
-   its toolbar with the body colour, so the dark room starts from that one. */
-.hero-track {
-  --edge-top: #2b190e;
-  --edge-end: #2b190e;
-  background-color: var(--edge-end);
-}
-
+/* Before the first scroll Safari paints the areas behind the Dynamic Island and
+   its toolbar with the body colour, so the dark scenes share it. */
 body:has(.hero-track:not([data-passed]) > [data-tone="dark"]),
-body:has([data-closing="dark"]) {
-  background-color: #2b190e;
-}
-
-/* The stage reaches behind Safari's toolbar, so the lower blend ends at the part in view. */
-.hero-fade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-@media (max-aspect-ratio: 1/1) {
-  .hero-fade {
-    background-image:
-      linear-gradient(var(--edge-top) 7px, color-mix(in srgb, var(--edge-top) 45%, transparent) 28px, transparent 66px),
-      linear-gradient(
-        to top,
-        var(--edge-end) calc(100lvh - 100svh + 4px),
-        transparent calc(100lvh - 100svh + 64px)
-      );
-  }
+html[data-closing="dark"] body {
+  background-color: var(--night);
 }
 
 /* Once scrolling, Safari takes those areas from the fixed element at each edge. */

@@ -14,15 +14,20 @@ The repo is a Next.js App Router site with a marketing-first homepage, a small s
 - `/api/waitlist` - POST endpoint for waitlist submissions
 
 ## Homepage Composition
-The homepage is assembled in `app/page.tsx` from focused section components in `components/`:
-- `home-nav.tsx` - header plus the waitlist bar shown between the two forms
-- `hero.tsx` - the opening: one scroll-driven shot made of two films
-- `home-body.tsx` - life-size strip, buy section with the main waitlist form, founders, questions, testimonial, seam count
-- `seam.tsx` - the brim's 299 stitches running down the body at life size
-- `closing.tsx` - the opening frames played backwards, ending on a second waitlist form
-- `home-footer.tsx` - dark footer that also carries the source for the temperatures
+The homepage is assembled in `app/page.tsx`:
+- `site-header.tsx` - the one header for every page, with the phone menu
+- `hero.tsx` - the opening: one shot with five stops (intro, wool, brim, thread, heat)
+- `home-body.tsx` - actual size, product with the main waitlist form, questions, founders, quote
+- `closing.tsx` - the opening shot played backwards, ending on a second waitlist form
+- `site-footer.tsx` - the one footer; the source for the temperatures is in `source.tsx`
 
-`home-waitlist-form.tsx` and `join-link.tsx` are shared between these. Their styles live in `components/home.module.css`. The section ids `product`, `waitlist` and `education` are linked to from other pages, so keep them.
+Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage sections), `site.module.css` (header, footer, form, dialogs, supporting pages). Shared type, spacing edge and colours are variables at the top of `app/globals.css`. The section ids `product`, `waitlist` and `education` are linked to from other pages, so keep them.
+
+### State shared through `<html>`
+- `data-hero="dark|light"` - a film is under the header, and this is its tone
+- `data-intro` - the opening's own button is showing, so the header hides its one
+- `data-closing="dark|light"` - the closing shot is on screen
+- `data-beats` - touch screens only: scroll snapping is on, one swipe moves one stop
 
 ## Shared Layout Patterns
 - `app/layout.tsx` defines global metadata and loads Cormorant Garamond plus DM Sans.
@@ -35,14 +40,16 @@ The homepage is assembled in `app/page.tsx` from focused section components in `
 ## Styling / Animation Approach
 - Tailwind utility classes are used directly in components for layout, typography, color, and spacing.
 - Brand styling emphasizes muted earth tones, large whitespace, serif-led headings, and subtle overlays.
-- Framer Motion is installed but should be used sparingly and only for subtle transitions that fit the calm visual direction.
-- The homepage opening is the exception. `components/hero.tsx` pins a full-screen stage and maps scroll position to two pre-rendered films in `public/hero/`: the hero film, then the return, which starts on the hero's last frame. Shot time runs 0 to 1 through the first and 1 to 2 through the second. Films are named after their content, so page code and film always match. `lib/hero-film.ts` draws them with WebGL, filling in the moments between rendered frames, and `lib/hero-decoder.worker.ts` decodes them with WebCodecs off the main thread. `lib/return-path.ts` holds where the hat is during the return, measured in the 3D scene. The opening still paints first; reduced motion and browsers without WebCodecs get one still per film instead. Upright and wide screens each have their own films and stills.
-- `components/closing.tsx` draws 35 pictures per format from `public/home/closing/` on a canvas, loaded as the reader comes near.
-- `--mm` in `components/home.module.css` is one real millimetre: exact on an iPhone, close on a typical laptop.
+- The homepage opening is the exception. `lib/film-player.ts` draws pre-rendered films from `public/hero/` with WebGL, filling in the moments between rendered frames. Upright and wide screens have their own films.
+- Every film exists twice (`lib/films.ts`). The quick one is small, holds every fourth frame and is loaded first; all of it stays on the graphics chip, so any scroll position can be drawn at once. The sharp one is decoded around the playhead and fades in on top. The picture always travels to where the scroll is and never jumps.
+- `lib/film-reel.ts` loads a film and resumes after a dropped connection, `lib/film-worker.ts` decodes off the main thread with WebCodecs, `lib/opening.ts` places the picture and the floors under the words, `lib/scroll.ts` is the one scroll listener. The first quick film is requested by a small inline script before React starts.
+- Fine stitching is lost in the films, so at the temperatures `still-*-4.webp` fades in over the resting picture. Render it from the same frame as the last stop, or the two will not line up.
+- Reduced motion, data saver and browsers without WebCodecs get one captioned still per stop.
+- `--step` and `--hold` in `app/globals.css` set how far apart the stops are and how long the temperatures stay. On phones the snap stop is what keeps a swipe from passing the temperatures; `--hold` has to outlast the 0.4 screens in which they climb.
 - The hat, the renders and the `.film` packer live in `render/scripts/`; start with `render/PROGRESS.md`. `render/work/` is scratch space and is not committed.
 
 ## Waitlist / Data Flow
-- The homepage has two waitlist forms, in the buy section and at the end; content pages use `waitlist-section.tsx`. All of them submit through `lib/use-waitlist.ts`.
+- `home-waitlist-form.tsx` is the only form: in the product section, at the end of every page, and in the dialog that every join button opens (`join-dialog.tsx`). It submits through `lib/use-waitlist.ts`, which also remembers in the browser that someone has joined.
 - The hook generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
 - The API validates request shape and email format, creates or reuses a Loops contact, and returns JSON success or error responses.
 - On successful or duplicate Loops responses, the API also sends a Meta Conversions API `Lead` event with the same `event_id` used by the browser event so Meta can deduplicate both signals.

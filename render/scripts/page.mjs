@@ -1,3 +1,4 @@
+// Written for the first player (one film, no stops); needs updating before it is used on the current page.
 // Drives the real page in a throwaway headless Chrome over the DevTools protocol. No dependencies.
 //   node page.mjs shots  <WxH@dpr> <out dir> <u,u,...>            screenshots at shot times (needs a loaded film)
 //   node page.mjs smooth <WxH@dpr> <out.json> <steps> [tabs]      tiny even steps, change between neighbours

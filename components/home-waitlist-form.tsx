@@ -1,11 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useWaitlist } from "@/lib/use-waitlist";
-import s from "./home.module.css";
+import { useJoined, useWaitlist } from "@/lib/use-waitlist";
+import s from "./site.module.css";
 
-export default function HomeWaitlistForm({ id }: { id: string }) {
-  const { status, message, join, reject } = useWaitlist();
+type Props = {
+  id: string;
+  tone?: "light" | "dark";
+  /** False in the join dialog, which does not count as a form on the page. */
+  inline?: boolean;
+};
+
+/** The one waitlist form: in the product section, at the end of every page and in the join dialog. */
+export default function HomeWaitlistForm({ id, tone = "light", inline = true }: Props) {
+  const { status, message, join, reject, clear } = useWaitlist();
+  const joined = useJoined();
   const input = useRef<HTMLInputElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
   const failed = status === "error";
@@ -25,33 +34,35 @@ export default function HomeWaitlistForm({ id }: { id: string }) {
     void join(email);
   }
 
-  if (status === "success")
-    return (
-      <div className={s.form} data-joined>
-        <p ref={done} className={s.done} role="status" tabIndex={-1}>
-          You’re on the list. We’ll email you when we launch.
-        </p>
-      </div>
-    );
-
   return (
-    <form className={s.form} onSubmit={handleSubmit} noValidate>
-      <label htmlFor={id}>Email address</label>
-      <input
-        ref={input}
-        id={id}
-        type="email"
-        autoComplete="email"
-        placeholder="name@example.com"
-        aria-invalid={failed || undefined}
-        aria-describedby={`${id}-note`}
-      />
-      <button type="submit" className={s.button} disabled={status === "loading"}>
-        {status === "loading" ? "Joining…" : "Join the waitlist"}
-      </button>
-      <small id={`${id}-note`} role="status" data-error={failed || undefined}>
-        {failed ? message : "One email when we launch. No payment now."}
-      </small>
-    </form>
+    <div className={s.form} data-tone={tone} data-waitlist-form={inline ? "" : undefined}>
+      {joined ? (
+        <p ref={done} className={s.done} role="status" tabIndex={-1}>
+          {inline && "You’re on the list. "}We’ll email you when we launch.
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate>
+          <label htmlFor={id}>Email address</label>
+          <div className={s.row}>
+            <input
+              ref={input}
+              id={id}
+              type="email"
+              autoComplete="email"
+              onChange={failed ? clear : undefined}
+              placeholder="name@example.com"
+              aria-invalid={failed || undefined}
+              aria-describedby={`${id}-note`}
+            />
+            <button type="submit" className={s.button} disabled={status === "loading"}>
+              {status === "loading" ? "Joining…" : "Join the waitlist"}
+            </button>
+          </div>
+          <small id={`${id}-note`} role="status" data-error={failed || undefined}>
+            {failed ? message : "One email when we launch. No payment now."}
+          </small>
+        </form>
+      )}
+    </div>
   );
 }

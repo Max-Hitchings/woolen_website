@@ -1,147 +1,224 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { canPlayFilm, FORMATS, WIDE } from "@/lib/films";
+import { FilmPlayer } from "@/lib/film-player";
+import { clamp, lerp, onScroll, put, ramp } from "@/lib/scroll";
 import HomeWaitlistForm from "./home-waitlist-form";
-import s from "./home.module.css";
+import s from "./opening.module.css";
 
-const COUNT = 35;
-/** Far apart first, so an early scroll already has something close to show. */
-const FIRST = [0, 34, 17, 8, 26, 4, 12, 21, 30];
-const ORDER = [...FIRST, ...Array.from({ length: COUNT }, (_, i) => i).filter((i) => !FIRST.includes(i))];
+/** The frame of the opening where the hat hangs in the studio, before it has moved on. */
+const AWAY = { phone: 40, wide: 32 };
+/** Of the pinned scroll, 1 part plays the shot and this much more holds the form. Matches the height in the CSS. */
+const HOLD = 0.7;
+/** Where the hat sits in the picture on the bench: crown and brim, 0 top to 1 bottom. */
+const HAT = [0.31, 0.566];
 
-const clamp = (x: number) => Math.min(Math.max(x, 0), 1);
-const ramp = (x: number, a: number, b: number) => {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-
-/** The opening shot played backwards: the hat settles onto the bench, and the waitlist appears. */
+/** The opening played backwards: the hat settles onto the bench, and the waitlist appears. */
 export default function Closing() {
   const section = useRef<HTMLElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const film = useRef<HTMLDivElement>(null);
   const join = useRef<HTMLDivElement>(null);
+  const [still, setStill] = useState(false);
 
   useEffect(() => {
-    const calm = matchMedia("(prefers-reduced-motion: reduce)");
-    const root = section.current!;
-    const cv = canvas.current!;
-    const cx = cv.getContext("2d")!;
-    const sets: Record<string, HTMLImageElement[]> = {};
-    let at = COUNT - 1;
-    let goal = at;
-    let run = 0;
-    let queued = 0;
-    let shown = "";
-    let gone = false;
+    const root = document.documentElement;
+    const [sec, st, box, words] = [section.current!, stage.current!, film.current!, join.current!];
+    const wide = matchMedia(WIDE);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let player: FilmPlayer | undefined;
+    let y = window.scrollY;
+    let [top, travel, vh] = [0, 1, 1];
+    let quiet = true;
+    let settle = 0;
+    let raf = 0;
+    let last = 0;
+    /** How the picture moves aside for the form on phones, once the hat is down. */
+    let aside = { dy: 0, scale: 1, at: 0 };
+    const away = () => (wide.matches ? AWAY.wide : AWAY.phone);
 
-    const load = (kind: string) => {
-      if (sets[kind]) return;
-      sets[kind] = [];
-      for (const i of ORDER) {
-        const img = new Image();
-        img.onload = () => {
-          if (gone) return;
-          sets[kind][i] = img;
-          shown = "";
-          draw();
-        };
-        img.src = `/home/closing/${kind}/${String(i).padStart(2, "0")}.webp`;
+    const measure = () => {
+      top = sec.getBoundingClientRect().top + window.scrollY;
+      vh = window.innerHeight;
+      travel = Math.max(sec.offsetHeight - st.offsetHeight, 1);
+      aside = { dy: 0, scale: 1, at: 0 };
+      if (!wide.matches) {
+        const [w, h] = [st.clientWidth, st.clientHeight];
+        const ih = Math.max(w / FORMATS.phone.aspect, h);
+        const py = w / h > 0.625 ? 0.6 : 0.82;
+        const [crown, brim] = HAT.map((k) => (h - ih) * py + k * ih);
+        const floor = words.offsetTop - 28;
+        const scale = clamp((floor - 56) / (brim - crown), 0.6, 1);
+        if (brim > floor) aside = { scale, at: crown, dy: floor - (brim - crown) * scale - crown };
       }
+      if (player) player.resized = true;
     };
 
-    const near = (kind: string, i: number) => {
-      for (let d = 0; d < COUNT; d++) {
-        const img = sets[kind][i - d] ?? sets[kind][i + d];
-        if (img) return img;
+    const frame = (now: number) => {
+      raf = 0;
+      const late = (now - last) / 1000;
+      const dt = clamp(late, 0, 0.034);
+      last = now;
+      const p = clamp((y - top) / (travel / (1 + HOLD)));
+      const full = away();
+      let busy = false;
+      let light = false;
+      let down = 1;
+      if (player) {
+        // Once the scroll rests, the hat finishes the move it is on.
+        const landed = quiet ? (p > 0.3 ? 1 : 0) : ramp(p, 0.04, 0.62);
+        busy = player.tick(full * (1 - landed), dt, full / 0.7, full, late);
+        if (player.live) {
+          down = 1 - player.x / full;
+          light = player.edges().light;
+        } else {
+          down = 0;
+          light = true;
+        }
+        const shift = ramp(down, 0.45, 1);
+        for (const el of box.querySelectorAll("canvas")) {
+          put(el, "transform-origin", `50% ${aside.at.toFixed(1)}px`);
+          put(
+            el,
+            "transform",
+            shift && (aside.dy || aside.scale < 1)
+              ? `translateY(${(aside.dy * shift).toFixed(1)}px) scale(${lerp(1, aside.scale, shift).toFixed(4)})`
+              : "none",
+          );
+          // A smaller picture no longer reaches the sides, so it fades out before them.
+          const side = `${(14 * shift).toFixed(1)}%`;
+          put(
+            el,
+            "mask-image",
+            shift && aside.scale < 1
+              ? `linear-gradient(to right, transparent, #000 ${side}, #000 calc(100% - ${side}), transparent)`
+              : "none",
+          );
+        }
+        put(st, "background-color", light ? "var(--cream)" : "var(--night)");
+        put(st, "--edge-top", light ? "var(--cream)" : "transparent");
+        words.toggleAttribute("data-on", down > (words.hasAttribute("data-on") ? 0.5 : 0.72));
       }
-    };
-
-    const draw = () => {
-      const w = cv.clientWidth;
-      const h = cv.clientHeight;
-      if (!w) return;
-      const wide = w >= h;
-      const kind = wide ? "desktop" : "iphone";
-      load(kind);
-      const key = [at.toFixed(2), w, h].join();
-      if (key === shown) return;
-      const i = Math.floor(at);
-      const t = ramp(at - i, 0.3, 0.7);
-      const a = near(kind, i);
-      // Only true neighbours are blended; while pictures are still arriving, the hat would show double.
-      const b = sets[kind][i] && sets[kind][i + 1];
-      if (!a) return;
-      shown = key;
-      const W = Math.min(Math.round(w * Math.min(devicePixelRatio || 1, 2)), 1920);
-      const H = Math.round((W * h) / w);
-      if (cv.width !== W || cv.height !== H) {
-        cv.width = W;
-        cv.height = H;
+      const under = y > top - 36;
+      const tone = light ? "light" : "dark";
+      if (under) root.dataset.closing = root.dataset.hero = tone;
+      else if (root.hasAttribute("data-closing")) {
+        delete root.dataset.closing;
+        delete root.dataset.hero;
       }
-      const put = (img: HTMLImageElement, alpha: number) => {
-        const k = Math.max(W / img.width, H / img.height);
-        cx.globalAlpha = alpha;
-        cx.drawImage(
-          img,
-          (W - img.width * k) * (wide ? 0.62 : 0.5),
-          (H - img.height * k) * (wide ? 0.5 : 0.82),
-          img.width * k,
-          img.height * k,
-        );
-      };
-      put(a, 1);
-      if (b && t > 0.02) put(b, t);
-      cx.globalAlpha = 1;
+      // The form scrolls away under the header once the pinned part is over.
+      root.toggleAttribute("data-closing-out", y > top + travel + 24);
+      if (busy) run();
+    };
+    const run = () => {
+      if (raf || document.hidden) return;
+      if (performance.now() - last > 100) last = performance.now() - 16;
+      raf = requestAnimationFrame(frame);
     };
 
-    const step = () => {
-      const d = goal - at;
-      at = Math.abs(d) < 0.02 ? goal : at + d * 0.2;
-      draw();
-      run = at === goal ? 0 : requestAnimationFrame(step);
+    const drop = () => {
+      player?.destroy();
+      player = undefined;
+    };
+    const fallBack = () => {
+      drop();
+      setStill(true);
+      words.toggleAttribute("data-on", true);
+      measure();
+      run();
+    };
+    /** The canvas is only there while the reader is near. */
+    const near = () => {
+      const far = Math.max(top - (y + vh), y - (top + travel + vh));
+      if (!player && far < vh * 1.5) {
+        if (!canPlayFilm()) return;
+        player = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, away(), fallBack);
+        player.onWake = run;
+        void player.sharpen(0).catch(() => {});
+        waiting = window.setInterval(() => (player && !player.live ? run() : clearInterval(waiting)), 60);
+      } else if (player && far > vh * 3) drop();
+    };
+    let waiting = 0;
+
+    const follow = (at: number) => {
+      y = at;
+      quiet = false;
+      clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        quiet = true;
+        if (player) run();
+      }, 120);
+      near();
+      if (player || y > top - vh || root.hasAttribute("data-closing")) run();
+    };
+    const begin = () => {
+      drop();
+      if (canPlayFilm()) {
+        setStill(false);
+        words.removeAttribute("data-on");
+      } else fallBack();
+      measure();
+      follow(window.scrollY);
+    };
+    /** Reached by keyboard, the form comes into view with the page. */
+    const reach = () => {
+      if (y < top + travel - 2 && !words.hasAttribute("data-on"))
+        window.scrollTo({ top: top + travel, behavior: "instant" });
     };
 
-    const update = () => {
-      queued = 0;
-      const box = root.getBoundingClientRect();
-      if (box.top > window.innerHeight * 2.5) return;
-      const travel = box.height - cv.clientHeight;
-      const p = calm.matches ? 1 : clamp(-box.top / Math.max(travel, 1));
-      // Always rests on a whole frame, so the hat is never seen double.
-      goal = Math.round((1 - ramp(p, 0.02, 0.8)) * (COUNT - 1));
-      run ||= requestAnimationFrame(step);
-      const f = ramp(p, 0.74, 0.95);
-      root.style.setProperty("--join", String(f));
-      root.style.setProperty("--blend", String(1 - ramp(p, 0.05, 0.3)));
-      root.dataset.closing = f > 0.5 && box.top < window.innerHeight / 2 ? "dark" : "light";
-      join.current!.toggleAttribute("data-off", f < 0.02);
-    };
-    const ask = () => {
-      queued ||= requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", ask, { passive: true });
-    window.addEventListener("resize", ask);
-    calm.addEventListener("change", ask);
+    const sizes = new ResizeObserver(() => {
+      measure();
+      run();
+    });
+    begin();
+    sizes.observe(document.body);
+    sizes.observe(st);
+    const off = onScroll(follow);
+    const hidden = () => (document.hidden ? player?.rest() : run());
+    words.addEventListener("focusin", reach);
+    document.addEventListener("visibilitychange", hidden);
+    wide.addEventListener("change", begin);
+    reduced.addEventListener("change", begin);
     return () => {
-      gone = true;
-      cancelAnimationFrame(run);
-      cancelAnimationFrame(queued);
-      window.removeEventListener("scroll", ask);
-      window.removeEventListener("resize", ask);
-      calm.removeEventListener("change", ask);
+      off();
+      sizes.disconnect();
+      clearTimeout(settle);
+      clearInterval(waiting);
+      cancelAnimationFrame(raf);
+      words.removeEventListener("focusin", reach);
+      document.removeEventListener("visibilitychange", hidden);
+      wide.removeEventListener("change", begin);
+      reduced.removeEventListener("change", begin);
+      drop();
+      delete root.dataset.closing;
+      root.removeAttribute("data-closing-out");
     };
   }, []);
 
   return (
-    <section ref={section} id="closing" className={s.closing}>
-      <div>
-        <canvas ref={canvas} role="img" aria-label="The hat settles back onto the sauna bench" />
-        <div ref={join} className={s.join} data-off="">
-          <h2>Made for modern rituals.</h2>
-          <p>The Sauna Hat, £45.</p>
-          <HomeWaitlistForm id="closing-email" />
+    <section ref={section} id="closing" className={s.closing} data-still={still || undefined}>
+      <div ref={stage} className={s.stage}>
+        {still && (
+          <picture>
+            <source media={WIDE} srcSet="/hero/desktop.avif" type="image/avif" />
+            <img src="/hero/iphone.avif" alt="" loading="lazy" />
+          </picture>
+        )}
+        <div ref={film} className={s.film} role="img" aria-label="The hat settles back onto the sauna bench" />
+        <div className={s.copy}>
+          <div ref={join} className={s.join}>
+            <div className={s.floor} />
+            <div>
+              <h2>
+                Made for
+                <br />
+                modern rituals.
+              </h2>
+              <p>The Sauna Hat, £45.</p>
+              <HomeWaitlistForm id="closing-email" tone="dark" />
+            </div>
+          </div>
         </div>
       </div>
     </section>

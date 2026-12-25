@@ -1,9 +1,25 @@
 # Recent Decisions
 
 ## 2026-12-25
-- Change: The temperatures in the opening now stay on screen for 2.7 screens of scroll, reach 95 and 77 degrees early, and on phones follow the scroll instead of waiting for the film.
-- Why: Max found the section easy to scroll past on a phone. It was up for about one screen, less than one swipe travels.
-- Follow-up: Keep the section longer than one hard swipe (about 2.5 screens) if the scroll map changes.
+- Change: Rebuilt the homepage opening around five stops and two versions of every film, a quick one for the whole shot and a sharp one on top.
+- Why: On a phone, scrolling straight after the page opened missed the first animation and then jumped, because 15 MB of film had to arrive in order. The whole shot can now be drawn after 0.45 MB.
+- Follow-up: Make both versions with `render/scripts/shrink.py`; keep file names tied to content, because they are cached for a year.
+
+- Change: The temperatures have a stop of their own and stay for 1.2 screens of scroll after it (0.9 on wide screens), and on phones appear without waiting for the picture. The figures climb with the scroll and are complete 0.4 screens past the stop.
+- Why: Max found them easy to scroll past, and wants the figures to rise as the reader scrolls, quickly. Two screens turned out too long, 0.9 a little short.
+- Follow-up: Keep the snap stop there. This replaces the 2.7-screen scroll map from pull request 7.
+
+- Change: The closing form stays pinned for 0.7 screens more of scroll once the hat has landed.
+- Why: Max wanted the last screen to hold a bit longer.
+- Follow-up: Keep `HOLD` in `closing.tsx` and the height in `opening.module.css` in step.
+
+- Change: Removed the seam that ran down the page, the waitlist bar and the framed photo; one header, footer, form, join dialog and grid now serve every page.
+- Why: The seam forced uneven margins and empty stretches. The strip and the brim photo keep the actual-size idea.
+- Follow-up: New sections use the variables in `app/globals.css` and start on its edges.
+
+- Change: Brought the supporting pages in line with the homepage: 95 and 77 degrees with their source, a stitched brim, not launched yet. Removed figures without a source.
+- Why: Pages contradicted each other.
+- Follow-up: Add figures only with a source.
 
 - Change: Replaced the homepage sections after the hero with the "Actual Size" redesign, and extended the hero with a second film in which the hat rises from 77 to 95 degrees.
 - Why: One idea, the real hat at its real size, carries the page from the opening shot to the waitlist.

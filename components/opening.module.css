@@ -1,0 +1,559 @@
+/* The opening and the closing shot. Both are one picture filling the screen with
+   words at its foot; on wide screens the words stand to its left. */
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100lvh;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--off-white);
+}
+
+.stage[data-tone="light"] {
+  color: var(--charcoal);
+}
+
+.stage img,
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 82%;
+}
+
+/* Soft ends, so the picture runs into the colour behind Safari's bars. */
+.stage::before,
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 80px;
+  background: linear-gradient(var(--edge-top) 6px, transparent);
+  pointer-events: none;
+}
+
+.stage::after {
+  inset: auto 0 0;
+  height: calc(100lvh - 100svh + 48px);
+  background: linear-gradient(to top, var(--edge-end) calc(100lvh - 100svh + 2px), transparent);
+}
+
+.film {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 32%;
+  opacity: 0;
+}
+
+.film[data-on] {
+  opacity: 1;
+}
+
+.film .fine {
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.film .fine[data-on] {
+  opacity: 1;
+  transition: opacity 0.5s;
+}
+
+.still {
+  display: none;
+}
+
+.still[data-tone="light"] {
+  --edge-top: transparent;
+  --edge-end: transparent;
+}
+
+:global(.hero-track[data-still]) .stage {
+  position: relative;
+}
+
+:global(.hero-track[data-still]) .still {
+  display: block;
+}
+
+:global(.hero-track[data-still]) .stage:not(.still) .copy > :not(.intro) {
+  display: none;
+}
+
+/* Where a swipe comes to rest, and the open stretch after the last stop. */
+.mark,
+.free {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 100svh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  pointer-events: none;
+}
+
+.free {
+  top: calc(4 * var(--step) + var(--hold));
+  height: 0;
+  scroll-snap-stop: normal;
+}
+
+:global(.hero-track[data-still]) :is(.mark, .free) {
+  display: none;
+}
+
+.copy {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 100svh;
+  padding: 0 var(--edge) 28px;
+  display: grid;
+  align-items: end;
+  pointer-events: none;
+}
+
+.copy > * {
+  position: relative;
+  grid-area: 1 / 1;
+}
+
+/* Words come and go by the clock, so they are never seen half gone. */
+.intro > div:last-child,
+.heat > div:last-child,
+.stage .caption {
+  position: relative;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.16s ease-out, transform 0s 0.16s, visibility 0s 0.16s;
+}
+
+.intro[data-on] > div:last-child,
+.heat[data-on] > div:last-child,
+.stage .caption[data-on] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.32s ease-out, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* A plain dark floor under the words, soft at its upper edge, whatever the picture does there. */
+.floor {
+  position: absolute;
+  inset: -76px calc(var(--edge) * -1) calc(100svh - 100lvh - 28px);
+  background: linear-gradient(transparent, rgb(26 17 12 / 0.28) 20px, rgb(26 17 12 / 0.8) 48px, var(--night) 76px);
+}
+
+.heat > .floor {
+  inset-block-start: -230px;
+  background: linear-gradient(transparent, rgb(26 17 12 / 0.5) 90px, rgb(26 17 12 / 0.88) 170px, var(--night) 230px);
+  opacity: 0;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .heat > .floor {
+    transition: opacity 0.2s;
+  }
+
+  .heat[data-on] > .floor {
+    opacity: 1 !important;
+  }
+
+  .heat {
+    color: var(--off-white);
+  }
+}
+
+.still .floor {
+  opacity: 1;
+}
+
+.intro h1 {
+  font: var(--t-hero);
+  letter-spacing: -0.015em;
+}
+
+.intro p {
+  max-width: 27em;
+  margin-top: 16px;
+  font: var(--t-lead);
+  text-wrap: pretty;
+}
+
+.cta {
+  display: grid;
+  max-width: 440px;
+  margin-top: 24px;
+}
+
+/* Out of sight, the button is out of reach of the keyboard too. */
+.intro > div:last-child {
+  visibility: hidden;
+}
+
+.intro[data-on] > div:last-child {
+  visibility: visible;
+}
+
+.intro[data-on] .cta {
+  pointer-events: auto;
+}
+
+.cta.cta > button {
+  background: var(--off-white);
+  color: var(--charcoal);
+}
+
+.stage .caption {
+  max-width: 12em;
+  font: var(--t-caption);
+  font-variant-numeric: lining-nums;
+  text-wrap: balance;
+}
+
+.heat h2 {
+  max-width: 9em;
+  font: var(--t-h2);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.heat dl {
+  margin: 22px 0 -16px;
+}
+
+.heat dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  border-top: 1px solid rgb(212 197 180 / 0.3);
+}
+
+.heat dl div:last-child {
+  color: var(--sand);
+}
+
+/* The air at the head is the point, so it is the larger figure. */
+@media (max-aspect-ratio: 1/1) {
+  .heat dl div:first-child {
+    min-height: 92px;
+  }
+
+  .heat dl div:first-child dd {
+    font-size: 72px;
+  }
+
+  @media (max-height: 700px) {
+    .heat dl div:first-child {
+      min-height: 72px;
+    }
+
+    .heat dl div:first-child dd {
+      font-size: 52px;
+    }
+  }
+}
+
+.heat dt {
+  font: var(--t-body);
+}
+
+.heat dd {
+  display: flex;
+  font: 300 42px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.heat b {
+  font-weight: inherit;
+}
+
+.heat i {
+  font-style: normal;
+}
+
+/* Tablets see less of the tall picture, so they keep the part with the whole hat. */
+@media (min-aspect-ratio: 5/8) {
+  .stage img,
+  .stage canvas {
+    object-position: 50% 60%;
+  }
+}
+
+/* The closing shot */
+.closing {
+  position: relative;
+  /* One screen plays the shot, the rest holds the form (HOLD in closing.tsx). */
+  height: calc(100lvh + 170svh);
+  background: var(--cream);
+}
+
+.closing > .stage {
+  --edge-top: transparent;
+  --edge-end: transparent;
+  background: var(--cream);
+}
+
+.closing .film {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+}
+
+.closing .floor {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.join > div:last-child {
+  position: relative;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.2s, transform 0s 0.2s;
+}
+
+.join[data-on] > .floor {
+  opacity: 1;
+}
+
+.join[data-on] > div:last-child {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity 0.36s, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.join {
+  color: var(--off-white);
+}
+
+.join h2 {
+  font: var(--t-hero);
+  letter-spacing: -0.015em;
+}
+
+.join h2 + p {
+  margin: 12px 0 20px;
+  font: var(--t-lead);
+  font-variant-numeric: lining-nums;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .stage[data-tone="light"]::before,
+  .stage[data-tone="light"]::after {
+    content: none;
+  }
+
+  .stage img,
+  .stage canvas {
+    object-position: 62% 50%;
+  }
+
+  .copy {
+    height: 100lvh;
+    padding: 0 var(--edge);
+    align-items: start;
+  }
+
+  .copy > .intro,
+  .copy > .join {
+    padding-top: 24svh;
+  }
+
+  .copy > .join {
+    max-width: min(440px, 36vw);
+  }
+
+  .join h2 {
+    white-space: nowrap;
+  }
+
+  .intro p {
+    max-width: 23em;
+    margin-top: 28px;
+  }
+
+  .cta {
+    justify-content: start;
+    margin-top: 36px;
+  }
+
+  .stage .caption {
+    align-self: end;
+    max-width: 10.5em;
+    margin-bottom: calc(100lvh - 100svh + 48px);
+  }
+
+  .stage .caption[data-beat="2"] {
+    max-width: 8.6em;
+  }
+
+  /* The dark comes from the left, where the words are. */
+  .floor,
+  .heat > .floor {
+    inset: 0 auto auto calc(var(--edge) * -1);
+    width: 100vw;
+    height: 100lvh;
+    background: linear-gradient(to right, rgb(26 17 12 / 0.78), rgb(26 17 12 / 0.4) 38%, transparent 62%);
+  }
+
+  /* The end of the shot runs down into the footer. */
+  .closing .floor {
+    background:
+      linear-gradient(to top, var(--night), transparent 24svh),
+      linear-gradient(to right, rgb(26 17 12 / 0.78), rgb(26 17 12 / 0.4) 38%, transparent 62%);
+  }
+
+  /* The room itself is the diagram: a line at the brim, a line at the bench. */
+  .copy > .heat {
+    height: 100lvh;
+  }
+
+  .heat > div:last-child {
+    position: absolute;
+    inset: 0;
+  }
+
+  .heat h2 {
+    max-width: none;
+    width: 9em;
+    padding-top: max(88px, 12svh);
+  }
+
+  .heat dl {
+    margin: 0;
+  }
+
+  .heat dl div {
+    position: absolute;
+    top: var(--brim, 39%);
+    left: 0;
+    justify-content: flex-start;
+    align-items: flex-end;
+    gap: 20px;
+    width: calc(var(--reach, 55vw) - var(--edge) - 28px);
+    height: 0;
+    min-height: 0;
+    border-top: 0;
+    border-bottom: 1px solid rgb(212 197 180 / 0.55);
+  }
+
+  .heat dl div:last-child {
+    top: var(--bench, 78%);
+  }
+
+  .heat dt {
+    order: 1;
+    padding-bottom: 12px;
+    font: var(--t-lead);
+  }
+
+  .heat dd {
+    font-size: clamp(56px, min(8vw, 13.5svh), 148px);
+    line-height: 0.8;
+    letter-spacing: -0.03em;
+    padding-bottom: 0.12em;
+  }
+
+  .heat i {
+    margin-left: 0.08em;
+    font-size: 0.5em;
+    letter-spacing: 0;
+  }
+}
+
+/* Low laptop windows: the words must clear the line at the brim. */
+@media (min-aspect-ratio: 1/1) and (max-height: 760px) {
+  .heat h2 {
+    padding-top: 80px;
+    font-size: 44px;
+  }
+}
+
+/* A phone on its side. */
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .copy > .intro,
+  .copy > .join {
+    padding-top: 72px;
+  }
+
+  .intro h1,
+  .join h2,
+  .heat h2 {
+    font-size: 36px;
+  }
+
+  .intro p {
+    max-width: 19em;
+    margin-top: 12px;
+    font-size: 16px;
+  }
+
+  .cta {
+    margin-top: 18px;
+  }
+
+  .stage .caption {
+    font-size: 24px;
+    margin-bottom: 24px;
+  }
+
+  .heat h2 {
+    width: auto;
+    padding-top: 64px;
+    font-size: 28px;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-width: 1199px) {
+  .intro p {
+    max-width: 19em;
+  }
+}
+
+.closing[data-still] {
+  height: auto;
+}
+
+.closing[data-still] > .stage {
+  position: relative;
+  background: var(--night);
+}
+
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .stage {
+    position: relative;
+  }
+
+  .still {
+    display: block;
+  }
+
+  .mark,
+  .free,
+  .stage:not(.still) .copy > :not(.intro, .join) {
+    display: none;
+  }
+
+  .closing {
+    height: auto;
+  }
+
+  .closing > .stage {
+    background: var(--night);
+  }
+
+  .closing .join > div {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .stage * {
+    transition: none !important;
+  }
+}

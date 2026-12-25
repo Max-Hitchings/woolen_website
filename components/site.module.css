@@ -1,0 +1,624 @@
+/* What every page shares: header, footer, waitlist form, join dialog and the supporting pages.
+   Text starts at --edge or, on wide screens, in column 8 of 12. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: safe center;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 3px;
+  background: var(--charcoal);
+  color: var(--off-white);
+  font: 500 14px/1.2 var(--font-dm-sans), sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: var(--deep-brown);
+  }
+}
+
+.button:focus-visible,
+.header :focus-visible,
+.menu :focus-visible,
+.dialog :focus-visible,
+.form :focus-visible,
+.page :focus-visible,
+.footer :focus-visible {
+  outline: 2px solid var(--brown);
+  outline-offset: 3px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 400 18px/1 var(--font-dm-sans), sans-serif;
+  letter-spacing: 0.08em;
+}
+
+/* Header */
+.header {
+  --bg: var(--cream);
+  --fg: var(--charcoal);
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 var(--edge);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.header .wordmark {
+  margin-right: auto;
+}
+
+.header nav {
+  display: none;
+}
+
+.header[data-boot],
+:global(html[data-hero="dark"]) .header {
+  --bg: transparent;
+  --fg: var(--off-white);
+}
+
+:global(html[data-hero="light"]) .header {
+  --bg: transparent;
+}
+
+.header[data-foot] {
+  --bg: var(--night);
+  --fg: var(--off-white);
+}
+
+:global(html[data-closing-out]) .header:not([data-foot]) {
+  --bg: linear-gradient(var(--night) 60%, transparent);
+  --fg: var(--off-white);
+}
+
+:is(.header[data-boot], .header[data-foot], :global(html[data-hero="dark"]) .header) :focus-visible {
+  outline-color: var(--cream);
+}
+
+/* With very large text the button gives way, so the menu always stays in reach. */
+.header .join {
+  position: relative;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-x: clip;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+  transition: opacity 0.25s, visibility 0.25s;
+}
+
+/* 44px to touch, 40px to look at. */
+.header .join::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
+
+:is(.header[data-boot], .header[data-foot], :global(html[data-hero="dark"]) .header) .join {
+  background: var(--off-white);
+  color: var(--charcoal);
+}
+
+/* The form of the closing shot is in place before it can be seen, so it only counts once the scene is dark. */
+.header:is([data-joined], [data-boot]) .join,
+:global(html:not([data-closing="light"])) .header[data-form] .join,
+:global(html[data-intro]) .header .join {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.menuButton {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 -8px 0 12px;
+  padding: 0 8px;
+  font: 400 15px/1 var(--font-dm-sans), sans-serif;
+  cursor: pointer;
+}
+
+/* Menu */
+.menu {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--cream);
+  color: var(--charcoal);
+}
+
+.menu > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  padding: 0 var(--edge);
+}
+
+.menu nav {
+  padding: 32px var(--edge) 40px;
+}
+
+.menu nav a {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  border-bottom: 1px solid var(--sand);
+  font: 400 34px/1.1 var(--serif);
+}
+
+.menu nav a:first-child {
+  border-top: 1px solid var(--sand);
+}
+
+@media (min-width: 900px) {
+  .header {
+    height: 72px;
+  }
+
+  .wordmark {
+    font-size: 20px;
+  }
+
+  .header nav {
+    display: flex;
+    gap: 32px;
+  }
+
+  .header nav {
+    transition: transform 0.25s;
+  }
+
+  /* The links take the place of a button that has stepped aside. */
+  .header[data-joined] nav,
+  :global(html:not([data-closing="light"])) .header[data-form] nav,
+  :global(html[data-intro]) .header nav {
+    transform: translateX(177px);
+  }
+
+  .header nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .header nav a:is(:hover, [aria-current]) {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+  }
+
+  .header .join {
+    min-height: 44px;
+    margin-left: 36px;
+    padding: 0 20px;
+  }
+
+  .header .join::after,
+  .header .menuButton {
+    display: none;
+  }
+}
+
+/* Waitlist form. The button sits beside the field wherever there is room for both. */
+.form {
+  container-type: inline-size;
+  max-width: 640px;
+}
+
+.form label {
+  display: block;
+  margin-bottom: 8px;
+  font: var(--t-small);
+}
+
+.row {
+  display: grid;
+  gap: 8px;
+}
+
+.form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--brown);
+  border-radius: 3px;
+  background: var(--off-white);
+  color: var(--charcoal);
+  font-size: 16px;
+}
+
+.form input::placeholder {
+  color: var(--brown);
+  opacity: 1;
+}
+
+.form small {
+  display: block;
+  margin-top: 12px;
+  font: var(--t-small);
+  color: var(--brown);
+}
+
+.form [data-error] {
+  color: #8a2f1b;
+}
+
+.form .done {
+  font: var(--t-h3);
+}
+
+.done:focus {
+  outline: none;
+}
+
+@container (min-width: 430px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.form[data-tone="dark"] {
+  color: var(--off-white);
+}
+
+.form[data-tone="dark"] .button {
+  background: var(--off-white);
+  color: var(--charcoal);
+}
+
+.form[data-tone="dark"] small {
+  color: var(--sand);
+}
+
+.form[data-tone="dark"] [data-error] {
+  color: #f3c3b1;
+}
+
+.form[data-tone="dark"] :focus-visible {
+  outline-color: var(--cream);
+}
+
+/* Join dialog. On phones it hangs from the top edge, clear of the keyboard. */
+.dialog {
+  width: 100vw;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--cream);
+  color: var(--charcoal);
+}
+
+.dialog::backdrop {
+  background: rgb(26 17 12 / 0.6);
+}
+
+.dialog > div {
+  position: relative;
+  padding: 28px var(--edge) 32px;
+}
+
+.dialog h2 {
+  padding-right: 48px;
+  font: 300 38px/1.05 var(--serif);
+  letter-spacing: -0.015em;
+}
+
+.dialog p:not(.done) {
+  margin: 10px 0 24px;
+}
+
+.dialog .done {
+  margin-top: 24px;
+}
+
+.close {
+  position: absolute;
+  top: 24px;
+  right: calc(var(--edge) - 13px);
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.close::before,
+.close::after {
+  content: "";
+  position: absolute;
+  top: 21.5px;
+  left: 13px;
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+  rotate: 45deg;
+}
+
+.close::after {
+  rotate: -45deg;
+}
+
+@media (min-width: 760px) {
+  .dialog {
+    width: 440px;
+    margin: auto;
+    border-radius: 3px;
+  }
+
+  .dialog > div {
+    padding: 40px;
+  }
+
+  .close {
+    right: 20px;
+  }
+}
+
+/* Supporting pages */
+.section img {
+  width: 100%;
+  height: auto;
+  margin-top: 28px;
+}
+
+.page {
+  padding-top: 60px;
+  font: var(--t-body);
+}
+
+.page p,
+.page dd {
+  text-wrap: pretty;
+}
+
+.page h1,
+.page h2 {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.head {
+  padding: 56px var(--edge) 64px;
+}
+
+.head h1 {
+  font: 300 48px/1.02 var(--serif);
+}
+
+.head p {
+  margin-top: 20px;
+  font: var(--t-lead);
+  text-wrap: balance;
+}
+
+.section {
+  margin: 0 var(--edge);
+  padding: 40px 0 56px;
+  border-top: 1px solid var(--sand);
+}
+
+.section h2 {
+  font: 300 32px/1.1 var(--serif);
+  font-variant-numeric: lining-nums;
+}
+
+.section > div {
+  margin-top: 20px;
+}
+
+.section p + p {
+  margin-top: 1.1em;
+}
+
+.section :is(p, small) a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.section small {
+  display: block;
+  font: var(--t-small);
+  color: var(--brown);
+}
+
+.last {
+  padding: 56px 0 96px;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 32px 0 24px;
+}
+
+.figures div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.figures dd {
+  font: 300 clamp(48px, 4.6vw, 72px) / 1 var(--serif);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.015em;
+}
+
+@media (min-width: 760px) {
+  .page {
+    padding-top: 72px;
+  }
+
+  .head,
+  .section {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .head {
+    align-items: last baseline;
+    padding-block: clamp(56px, 7vw, 120px) clamp(56px, 6vw, 96px);
+  }
+
+  .head h1 {
+    grid-column: 1 / 8;
+    font: var(--t-hero);
+  }
+
+  .head p {
+    grid-column: 8 / 13;
+    margin: 0;
+  }
+
+  .section {
+    padding-block: clamp(48px, 5vw, 80px);
+  }
+
+  .section h2 {
+    grid-column: 1 / 7;
+    font-size: clamp(32px, 3.2vw, 52px);
+  }
+
+  .section > div {
+    grid-column: 8 / 13;
+    margin-top: 6px;
+  }
+
+  .last {
+    padding-block: clamp(80px, 8vw, 128px);
+  }
+}
+
+@media (min-width: 760px) and (max-width: 1099px) {
+  .head p,
+  .section > div {
+    grid-column: 7 / 13;
+  }
+}
+
+/* Footer */
+.footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  padding: 72px var(--edge) 40px;
+  background: var(--night);
+  color: var(--sand);
+  font: var(--t-body);
+}
+
+.footer .wordmark {
+  color: var(--off-white);
+}
+
+.brand {
+  grid-column: 1 / -1;
+  margin-bottom: 40px;
+}
+
+.brand p {
+  font: var(--t-h3);
+  color: var(--off-white);
+}
+
+.footer li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.footer li a:hover {
+  color: var(--off-white);
+}
+
+.footer :focus-visible {
+  outline-color: var(--cream);
+}
+
+.legal {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 16px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid rgb(212 197 180 / 0.2);
+}
+
+.legal small {
+  max-width: 60em;
+  font: var(--t-small);
+}
+
+.legal a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 760px) {
+  .footer {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    padding-top: 88px;
+  }
+
+  .brand {
+    grid-column: 1 / 8;
+    margin: 0;
+  }
+
+  .footer ul {
+    grid-column: span 2;
+  }
+
+  .footer ul + ul {
+    grid-column: 11 / 13;
+  }
+
+  .footer li a {
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  .legal {
+    display: flex;
+    justify-content: space-between;
+    gap: 48px;
+    margin-top: 72px;
+  }
+
+  .legal small:last-child {
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header nav,
+  .header .join {
+    transition: none;
+  }
+}
