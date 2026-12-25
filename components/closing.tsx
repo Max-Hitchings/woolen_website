@@ -68,7 +68,8 @@ export default function Closing() {
       const i = Math.floor(at);
       const t = ramp(at - i, 0.3, 0.7);
       const a = near(kind, i);
-      const b = near(kind, Math.min(i + 1, COUNT - 1));
+      // Only true neighbours are blended; while pictures are still arriving, the hat would show double.
+      const b = sets[kind][i] && sets[kind][i + 1];
       if (!a) return;
       shown = key;
       const W = Math.min(Math.round(w * Math.min(devicePixelRatio || 1, 2)), 1920);
@@ -89,7 +90,7 @@ export default function Closing() {
         );
       };
       put(a, 1);
-      if (b && b !== a && t > 0.02) put(b, t);
+      if (b && t > 0.02) put(b, t);
       cx.globalAlpha = 1;
     };
 
