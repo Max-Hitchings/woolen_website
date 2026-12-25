@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-25
+- Change: Removed files the site no longer uses: the March photos in `public/images/`, the first setup guide, the first design reference and its Figma screenshot, `lib/utils.ts`, and the `clsx` and `tailwind-merge` packages.
+- Why: The rebuilt homepage and supporting pages use none of them, and the photos were still being published with the site.
+- Follow-up: The originals are in git at `e560aa4`, including the full-size founders photo and the 3712 x 4608 `hero.jpeg`. The scripts in `render/scripts/` stay, because they make the films.
+
 - Change: On folding phones the first picture always fills the screen, the words stand closer together, and the hat starts lower in the picture's height so its crown stays in view as it lifts. On every phone only the film is moved during the opening, not the still picture under it.
 - Why: The first version of the new framing shrank the picture on folded phones, which left dark margins, cut the crown while scrolling and cost frames in the Android emulator.
 - Follow-up: The starting height for folding phones is in two places, `--py` in `opening.module.css` and `py0` in `lib/opening.ts`. Keep them the same.

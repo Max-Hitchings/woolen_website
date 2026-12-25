@@ -7,7 +7,6 @@
   --deep-brown: #3D2E1F;
   --charcoal: #2A2420;
   --off-white: #FAF8F5;
-  --muted-gold: #B8A48C;
   /* Small text on cream, and the one dark: the film's own floor. */
   --brown: #74604a;
   --night: #1a110c;
@@ -44,7 +43,6 @@
   --color-deep-brown: var(--deep-brown);
   --color-charcoal: var(--charcoal);
   --color-off-white: var(--off-white);
-  --color-muted-gold: var(--muted-gold);
   --font-sans: var(--font-dm-sans);
   --font-serif: var(--font-cormorant-garamond);
 }

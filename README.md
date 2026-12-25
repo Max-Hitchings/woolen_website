@@ -8,7 +8,6 @@ Woolen is a premium wellness brand site for a launch-stage merino wool sauna hat
 - React 19
 - TypeScript
 - Tailwind CSS 4
-- Framer Motion
 - Vercel deployment target
 
 ## Commands

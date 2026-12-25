@@ -1,7 +1,7 @@
 # Architecture
 
 ## App Overview
-The repo is a Next.js App Router site with a marketing-first homepage, a small set of supporting content pages, and a single API endpoint for waitlist capture. Styling is handled primarily through Tailwind utility classes, with fonts loaded via `next/font/google`. Meta Pixel is injected globally at the layout level, while server-side conversion reporting stays behind the waitlist API boundary.
+The repo is a Next.js App Router site with a marketing-first homepage, a small set of supporting content pages, and a single API endpoint for waitlist capture. Styling is handled through CSS modules and the variables in `app/globals.css`, on top of Tailwind's base styles, with fonts loaded via `next/font/google`. Meta Pixel is injected globally at the layout level, while server-side conversion reporting stays behind the waitlist API boundary.
 
 ## Route Map
 - `/` - homepage with all primary conversion and storytelling sections
@@ -37,7 +37,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - Content pages use a repeated editorial section pattern with compact labels, serif headings, and light sans-serif body copy.
 
 ## Styling / Animation Approach
-- Tailwind utility classes are used directly in components for layout, typography, color, and spacing.
+- Components are styled with CSS modules. Tailwind supplies the base reset and is available for utility classes, but only `sr-only` is used.
 - Brand styling emphasizes muted earth tones, large whitespace, serif-led headings, and subtle overlays.
 - The homepage opening is the exception. `lib/film-player.ts` draws pre-rendered films from `public/hero/` with WebGL, filling in the moments between rendered frames. Upright and wide screens have their own films.
 - Every film exists twice (`lib/films.ts`). The quick one is small, holds every fourth frame and is loaded first; all of it stays on the graphics chip, so any scroll position can be drawn at once. The sharp one is decoded around the playhead and fades in on top. The picture always travels to where the scroll is and never jumps.
