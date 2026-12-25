@@ -367,6 +367,10 @@
     max-width: min(440px, 36vw);
   }
 
+  .join h2 {
+    white-space: nowrap;
+  }
+
   .intro p {
     max-width: 23em;
     margin-top: 28px;

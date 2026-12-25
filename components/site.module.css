@@ -77,9 +77,13 @@
   --bg: transparent;
 }
 
-:global(html[data-closing-out]) .header.header,
 .header[data-foot] {
   --bg: var(--night);
+  --fg: var(--off-white);
+}
+
+:global(html[data-closing-out]) .header:not([data-foot]) {
+  --bg: linear-gradient(var(--night) 60%, transparent);
   --fg: var(--off-white);
 }
 
