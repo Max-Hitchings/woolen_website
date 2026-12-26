@@ -23,9 +23,12 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
     if (status === "success") done.current?.focus({ preventScroll: true });
   }, [status]);
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const email = input.current!.value.trim();
+  /** Sends the address once for every time the form is submitted, which lib/before-react.ts marks. */
+  function send() {
+    const form = input.current?.form;
+    const email = form?.dataset.held?.trim();
+    if (email === undefined) return;
+    delete form!.dataset.held;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       reject("Check your email address. It should look like name@example.com.");
       input.current!.focus();
@@ -34,6 +37,9 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
     void join(email);
   }
 
+  // It may have been submitted before React was here.
+  useEffect(send);
+
   return (
     <div className={s.form} data-tone={tone} data-waitlist-form={inline ? "" : undefined}>
       {joined ? (
@@ -41,7 +47,7 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
           {inline && "You’re on the list. "}We’ll email you when we launch.
         </p>
       ) : (
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={send} noValidate suppressHydrationWarning>
           <label htmlFor={id}>Email address</label>
           <div className={s.row}>
             <input
