@@ -205,6 +205,8 @@ export class FilmPlayer {
     e.preventDefault();
     this.gl = undefined;
     this.live = false;
+    // Blank until it is drawn again, so the page may show what is behind it.
+    this.canvas.dataset.lost = "";
     this.lost = window.setTimeout(() => this.fail("graphics context lost"), 2000);
   };
 
@@ -595,6 +597,7 @@ export class FilmPlayer {
     if (sharp) this.pass(1, sharp, quick ? this.fade : 1);
     this.drawn = sig;
     this.live = true;
+    delete this.canvas.dataset.lost;
   }
 
   private pass(tier: number, { reel, i, t, a, b }: { reel: Film; i: number; t: number; a: Frame; b: Frame }, alpha: number) {
