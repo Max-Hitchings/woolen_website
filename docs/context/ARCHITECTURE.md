@@ -35,6 +35,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `components/meta-pixel.tsx` is mounted from `app/layout.tsx` and is responsible for Meta Pixel bootstrap, `PageView` tracking on client-side navigation, and persistence of `_fbc` from inbound `fbclid` params.
 - `components/content-page-shell.tsx` provides the shared structure for supporting content pages: solid nav, page intro section, page content, optional waitlist section, and footer.
 - Content pages use a repeated editorial section pattern with compact labels, serif headings, and light sans-serif body copy.
+- `lib/retry-scripts.ts` is written into the `<head>` as text and fetches a Next.js script again if the connection drops while the page loads. It relies on Next.js writing its scripts as `script[async]` under `/_next/` and running each one whenever it arrives, so recheck it when Next.js is upgraded.
 
 ## Styling / Animation Approach
 - Components are styled with CSS modules. Tailwind supplies the base reset and is available for utility classes, but only `sr-only` is used.
