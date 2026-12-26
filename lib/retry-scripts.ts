@@ -9,18 +9,20 @@ function retryScripts() {
     (e) => {
       const lost = e.target as HTMLScriptElement;
       if (!lost.matches?.('script[async][src^="/_next/"]')) return;
+      const tries = Number(lost.dataset.tries ?? 0);
+      // Four minutes of asking: the script is gone, not the connection.
+      if (tries > 60) return;
       // Next.js would give up on the page here.
       e.stopPropagation();
-      const wait = Number(lost.dataset.wait ?? 500);
       setTimeout(() => {
         const again = document.createElement("script");
         again.async = true;
-        again.dataset.wait = String(Math.min(wait * 2, 4000));
+        again.dataset.tries = String(tries + 1);
         // Safari never asks again for a preload it has lost, unless the request differs.
         again.crossOrigin = "anonymous";
         again.src = lost.getAttribute("src")!;
         document.head.append(again);
-      }, wait);
+      }, Math.min(500 * 2 ** tries, 4000));
     },
     true,
   );
