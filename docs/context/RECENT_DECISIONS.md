@@ -5,6 +5,10 @@
 - Why: Sending someone the link showed only a title and a description. The tagline is left out of the picture because it is already the title shown beside it.
 - Follow-up: The photo is `public/hero/desktop.jpg` with its right edge extended. Keep any new version at 1200 x 630 with the hat inside the middle square, because some apps crop previews to one.
 
+- Change: Updated Next.js and its lint config from 16.2.1 to 16.5.3, and moved the packages underneath them to their patched versions.
+- Why: 16.2.1 had about 40 published security advisories, some critical, including in image optimization, which this site uses. The pages render the same as before.
+- Follow-up: Next.js publishes security fixes most months. Run `npm audit` before a release, and stay on the newest patch of the current version.
+
 ## 2026-12-25
 - Change: The closing shot starts higher, behind the last words of the page, so its hat follows Poppy's quote at the page's usual gap instead of about 320 pixels. The founders photo is back to its original colours, without the muting filter.
 - Why: Max found too much white space before the final animation, and the photo washed out. The space was empty studio above the hat in the film.
