@@ -142,7 +142,6 @@ export default function Closing() {
         if (!canPlayFilm()) return;
         player = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, away(), fallBack);
         player.onWake = run;
-        void player.sharpen(0).catch(() => {});
         waiting = window.setInterval(() => (player && !player.live ? run() : clearInterval(waiting)), 60);
       } else if (player && far > vh * 3) drop();
     };
