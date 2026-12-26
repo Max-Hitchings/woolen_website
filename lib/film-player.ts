@@ -22,9 +22,12 @@ import { isAndroid } from "./scroll";
 
 const BEHIND = 5;
 const AHEAD = 8;
+/** Going back, how many frames early the group before is asked for. */
+const LEAD = 5;
 /** Finished pictures take almost three times the memory, so fewer are kept. */
 const BEHIND_BMP = 2;
 const AHEAD_BMP = 5;
+const LEAD_BMP = 3;
 /** Seconds the picture trails the scroll, and seconds it takes to get up to speed: enough to round off a wheel's clicks. */
 const LAG = 0.14;
 const RISE = 0.035;
@@ -154,6 +157,7 @@ export class FilmPlayer {
   private near = new Map<number, Picture>();
   private nearReel?: Reel;
   private nearFeed?: Feed;
+  private way = 1;
   private asPictures = false;
   private android = isAndroid();
   private missed = false;
@@ -408,9 +412,14 @@ export class FilmPlayer {
     if (!reel?.head || !reel.motion || this.dull[spot.part]) return;
     const count = reel.head.s.length;
     const c = reel.at(spot.x).i;
-    const [behind, ahead] = this.asPictures ? [BEHIND_BMP, AHEAD_BMP] : [BEHIND, AHEAD];
-    const lo = Math.max(0, c - (dir > 0 ? behind : ahead));
-    const hi = Math.min(count - 1, c + (dir > 0 ? ahead : behind) + 1);
+    const { gop } = reel.head;
+    const [behind, ahead, lead] = this.asPictures ? [BEHIND_BMP, AHEAD_BMP, LEAD_BMP] : [BEHIND, AHEAD, LEAD];
+    // A frame is only reached through those before it in its group. So going back, what is kept moves a group at a time,
+    // or half of one where memory is short.
+    const step = this.asPictures ? gop / 2 : gop;
+    const from = Math.max(0, c - (dir > 0 ? behind : lead));
+    const lo = dir > 0 ? from : from - (from % step);
+    const hi = Math.min(count - 1, dir > 0 ? c + ahead + 1 : lo + step + lead);
     for (const [i, p] of this.near)
       if (i < lo - 1 || i > hi + 1) {
         this.near.delete(i);
@@ -421,7 +430,7 @@ export class FilmPlayer {
       reel.samples,
       (i, pic) => {
         const now = this.find(this.x);
-        const far = this.nearReel !== reel || Math.abs(i - reel.at(now.x).i) > AHEAD + 4;
+        const far = this.nearReel !== reel || Math.abs(i - reel.at(now.x).i) > gop + LEAD;
         if (far || this.near.has(i)) return decoder().recycle(pic);
         if ("bmp" in pic) this.asPictures = true;
         this.near.set(i, pic);
@@ -440,12 +449,11 @@ export class FilmPlayer {
     };
     add(c);
     add(c + 1);
-    for (let k = 1; k <= ahead + 1; k++) add(dir > 0 ? c + 1 + k : c - k);
-    for (let k = 1; k <= behind; k++) add(dir > 0 ? c - k : c + 1 + k);
+    for (let k = 1; k <= hi - lo; k++) add(dir > 0 ? c + 1 + k : c - k);
+    for (let k = 1; k <= hi - lo; k++) add(dir > 0 ? c - k : c + 1 + k);
     if (!wanted.length) return;
     const first = wanted[0];
-    const { gop } = reel.head;
-    // Going forwards, keep the queue primed a little past the frame we need; going back, take the whole group.
+    // Going forwards, keep the queue primed a little past the frame we need; going back, take all we want of the group.
     const group = first - (first % gop) + gop;
     const to = dir > 0 ? Math.min(first + 3, hi) : Math.max(...wanted.filter((i) => i < group));
     feed.fetch(first, Math.max(first, to), (i) => wanted.includes(i));
@@ -525,7 +533,9 @@ export class FilmPlayer {
       this.speed = 0;
     }
     this.x = next;
-    this.pump(next, target >= next ? 1 : -1);
+    // At rest the direction stays: the next swipe is most likely the same way.
+    if (target !== next) this.way = target > next ? 1 : -1;
+    this.pump(next, this.way);
     if (this.resized) {
       this.fit();
       this.resized = false;
