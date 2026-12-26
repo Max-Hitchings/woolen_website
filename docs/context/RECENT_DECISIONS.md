@@ -1,9 +1,9 @@
 # Recent Decisions
 
 ## 2026-12-26
-- Change: Added a link preview picture, `app/opengraph-image.jpg`: the hat on the sauna bench with the wordmark above it. Every page uses it.
+- Change: Added a link preview picture, `app/opengraph-image.jpg`: the hat on the sauna bench, standing in front of a large, light wordmark. Every page uses it.
 - Why: Sending someone the link showed only a title and a description. The tagline is left out of the picture because it is already the title shown beside it.
-- Follow-up: The hat and wordmark sit inside the middle square, because some apps crop previews to one. The photo is `public/hero/desktop.jpg` with its right edge extended. Keep any new version at 1200 x 630, inside the same square.
+- Follow-up: The photo is `public/hero/desktop.jpg` with its right edge extended. Keep any new version at 1200 x 630 with the hat inside the middle square, because some apps crop previews to one.
 
 ## 2026-12-25
 - Change: The closing shot starts higher, behind the last words of the page, so its hat follows Poppy's quote at the page's usual gap instead of about 320 pixels. The founders photo is back to its original colours, without the muting filter.
