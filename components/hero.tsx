@@ -48,6 +48,13 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => lerp(v, b[i
 if (typeof window !== "undefined" && window.__films && canPlayFilm())
   readAhead(matchMedia(WIDE).matches ? FORMATS.wide : FORMATS.phone);
 
+/** Only someone new, who scrolls before the film is there, sees the shot run from the bench. Whoever comes back is met by the picture they left. */
+let fresh =
+  typeof window !== "undefined" &&
+  !!window.__films &&
+  !location.hash &&
+  (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
+
 function Invite() {
   return <div className={s.cta}>{useJoined() ? <p>You’re on the list.</p> : <JoinButton />}</div>;
 }
@@ -139,8 +146,9 @@ export default function Hero() {
     let warm = 0;
     let onScreen = true;
     let asked = false;
-    /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
-    let from = 0;
+    /** Where the shot begins, if not where the page is. */
+    let from = fresh ? 0 : undefined;
+    fresh = false;
     let end = NIGHT;
     let top = NIGHT;
 
@@ -249,7 +257,7 @@ export default function Hero() {
         const behind = Math.abs(reach(target) - reach(x));
         const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
-        busy = player.tick(target, dt, cap, from, late);
+        busy = player.tick(target, dt, cap, from ?? target, late);
         if (player.live) {
           box.dataset.on = "";
           // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
@@ -357,8 +365,6 @@ export default function Hero() {
         if (player === mine) run();
       }, 50);
       follow(window.scrollY);
-      const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-      if (visit && visit.type !== "navigate") from = aim();
     };
 
     /** A phone turned on its side stays at the stop it was at. */

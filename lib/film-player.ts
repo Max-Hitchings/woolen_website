@@ -156,6 +156,8 @@ export class FilmPlayer {
   private frames: (Frame | undefined)[][] = [[], []];
   private feeds: (Feed | undefined)[] = [];
   private fed = [0, 0];
+  /** The frame of each quick film to decode first. */
+  private first: number[] = [];
   private uploads: { part: number; i: number; pic: Picture }[] = [];
   private gaps: Gap[] = [];
   /** The two sharp frames last drawn. */
@@ -224,6 +226,7 @@ export class FilmPlayer {
     this.feeds.forEach((f) => f?.close());
     this.feeds = [];
     this.fed = [0, 0];
+    this.first = [];
     this.uploads.forEach((u) => decoder().recycle(u.pic));
     this.uploads = [];
     this.drawn = "";
@@ -384,13 +387,17 @@ export class FilmPlayer {
     return 1 + (CREAM / Math.max(r, 236) - 1) * t * t * (3 - 2 * t);
   }
 
-  /** Decode every quick frame once, in order, and put a few on the graphics chip. */
-  private fill() {
-    for (let part = 0; part < this.parts; part++) {
+  /** Decode every quick frame once, starting with the group around x, and put a few on the graphics chip. */
+  private fill(x: number) {
+    const here = this.find(x);
+    for (const part of here.part ? [1, 0] : [0, 1].slice(0, this.parts)) {
       const reel = this.quick[part];
-      if (!reel.head) break;
+      if (!reel.head) continue;
       const all = reel.head.s.length;
       const count = part + 1 < this.parts ? all : Math.min(reel.at(this.until - (part ? this.format.last[0] : 0)).i + 2, all);
+      const i = part === here.part ? Math.min(reel.at(here.x).i, count - 1) : 0;
+      const first = (this.first[part] ??= i - (i % reel.head.gop));
+      const next = () => (first + this.fed[part]) % count;
       if (this.fed[part] < count) {
         const feed = (this.feeds[part] ??= new Feed(
           reel.head,
@@ -398,18 +405,21 @@ export class FilmPlayer {
           (i, pic) => (this.gone ? decoder().recycle(pic) : this.uploads.push({ part, i, pic })),
           () => this.fail("cannot decode"),
         ));
-        while (this.fed[part] < count && reel.samples[this.fed[part]] && feed.busy < 12)
-          feed.fetch(this.fed[part], this.fed[part]++, () => true);
+        for (; this.fed[part] < count && reel.samples[next()] && feed.busy < 12; this.fed[part]++)
+          feed.fetch(next(), next(), () => true);
       }
       const feed = this.feeds[part];
       feed?.nudge();
-      if (this.fed[part] < count) break;
+      if (this.fed[part] < count) {
+        if (reel.samples[next()]) break;
+        continue;
+      }
       if (feed && !feed.busy && !this.uploads.length) {
         const missing = Array.from({ length: count }, (_, i) => i).find((i) => !this.frames[part][i]);
         if (missing === undefined) {
           feed.close();
           this.feeds[part] = undefined;
-        } else this.fed[part] = missing;
+        } else this.fed[part] = (missing - first + count) % count;
       }
     }
     for (const { part, i, pic } of this.uploads.splice(0, UPLOADS)) {
@@ -526,7 +536,7 @@ export class FilmPlayer {
     }
     if (this.linking) this.link(this.linking);
     if (this.gone) return false;
-    this.fill();
+    this.fill(this.x < 0 ? from : this.x);
     if (this.linking) return true;
     if (this.x < 0) {
       if (!this.quickAt(from)) return true;
