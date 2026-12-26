@@ -143,6 +143,8 @@ export class FilmPlayer {
   private quick: Reel[];
   private sharp: Reel[] = [];
   private gl?: WebGL2RenderingContext;
+  /** The shader while the browser builds it, and what tells us it is built without waiting for it. */
+  private linking?: { prog: WebGLProgram; ext: KHR_parallel_shader_compile | null };
   private loc: Record<string, WebGLUniformLocation | null> = {};
   private frames: (Frame | undefined)[][] = [[], []];
   private feeds: (Feed | undefined)[] = [];
@@ -239,6 +241,8 @@ export class FilmPlayer {
       powerPreference: "high-performance",
     });
     if (!gl) return this.fail("no webgl2");
+    // Needed before linking, or Chrome does not keep track of it.
+    const ext = gl.getExtension("KHR_parallel_shader_compile");
     const prog = gl.createProgram();
     for (const [type, src] of [
       [gl.VERTEX_SHADER, VERT],
@@ -250,7 +254,27 @@ export class FilmPlayer {
       gl.attachShader(prog, s);
     }
     gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return this.fail("shader");
+    this.linking = { prog, ext };
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.enable(gl.BLEND);
+    // The canvas must stay opaque while the sharp picture fades in, or the still behind it shows through.
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.gl = gl;
+    this.gaps = [0, 1].map(() => ({ tex: Array.from({ length: 6 }, () => this.texture()), i: -1 }));
+  }
+
+  /**
+   * Takes the shader into use once it is built, which can take a quarter of a second. Until then
+   * anything else that touches it would hold up the page. Browsers that cannot tell just wait.
+   */
+  private link({ prog, ext }: NonNullable<FilmPlayer["linking"]>) {
+    const gl = this.gl!;
+    if (ext && !gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) return;
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      // A context just lost answers the same way, but comes back.
+      if (!gl.isContextLost()) this.fail("shader");
+      return;
+    }
     gl.useProgram(prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2, 0, 0, 2]), gl.STATIC_DRAW);
@@ -262,12 +286,7 @@ export class FilmPlayer {
     ["aY", "aC", "aV", "bY", "bC", "bV", "flow", "flowR", "maskA", "maskB", "backA", "backB"].forEach((n, i) =>
       gl.uniform1i(gl.getUniformLocation(prog, n), i),
     );
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.enable(gl.BLEND);
-    // The canvas must stay opaque while the sharp picture fades in, or the still behind it shows through.
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.gl = gl;
-    this.gaps = [0, 1].map(() => ({ tex: Array.from({ length: 6 }, () => this.texture()), i: -1 }));
+    this.linking = undefined;
   }
 
   private texture() {
@@ -504,6 +523,8 @@ export class FilmPlayer {
       if (!this.gl) return false;
     }
     this.fill();
+    if (this.linking) this.link(this.linking);
+    if (this.linking) return !this.gone;
     if (this.x < 0) {
       if (!this.quickAt(from)) return true;
       this.x = from;
