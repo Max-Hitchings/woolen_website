@@ -1,6 +1,10 @@
 # Recent Decisions
 
 ## 2026-12-26
+- Change: Added a link preview picture, `app/opengraph-image.jpg`: the hat on the sauna bench, standing in front of a large, light wordmark. Every page uses it.
+- Why: Sending someone the link showed only a title and a description. The tagline is left out of the picture because it is already the title shown beside it.
+- Follow-up: The photo is `public/hero/desktop.jpg` with its right edge extended. Keep any new version at 1200 x 630 with the hat inside the middle square, because some apps crop previews to one.
+
 - Change: Updated Next.js and its lint config from 16.2.1 to 16.5.3, and moved the packages underneath them to their patched versions.
 - Why: 16.2.1 had about 40 published security advisories, some critical, including in image optimization, which this site uses. The pages render the same as before.
 - Follow-up: Next.js publishes security fixes most months. Run `npm audit` before a release, and stay on the newest patch of the current version.
