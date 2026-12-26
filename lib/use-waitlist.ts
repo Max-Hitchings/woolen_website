@@ -5,6 +5,8 @@ import { trackMetaLead } from "@/lib/meta-browser";
 
 const FAILED = "Something went wrong. Please try again.";
 const KEY = "woolen-joined";
+// The server answers within about 8 seconds; a weak signal can add 7 while the films load.
+const TIMEOUT_MS = 20_000;
 
 /** Whether this visitor has joined, shared by every form and button and remembered between visits. */
 let joined: boolean | undefined;
@@ -52,6 +54,8 @@ export function useWaitlist() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, eventId }),
+        // Safari before 16 has no timeout, and must still be able to join.
+        signal: AbortSignal.timeout?.(TIMEOUT_MS),
       });
       const data = await res.json();
 

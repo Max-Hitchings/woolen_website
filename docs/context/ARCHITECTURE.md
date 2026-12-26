@@ -55,6 +55,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `home-waitlist-form.tsx` is the only form: in the product section, at the end of every page, and in the dialog that every join button opens (`join-dialog.tsx`). It submits through `lib/use-waitlist.ts`, which also remembers in the browser that someone has joined.
 - The hook generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
 - The API validates request shape and email format, creates or reuses a Loops contact, and returns JSON success or error responses.
+- The Loops request is given up after 8 seconds and the browser's request after 20, so nobody is left waiting. Loops may still have added the address by then: trying again gets a 409, which counts as success.
 - On successful or duplicate Loops responses, the API also sends a Meta Conversions API `Lead` event with the same `event_id` used by the browser event so Meta can deduplicate both signals.
 - The Meta request runs after the signup response is sent, with a 10 second timeout. Its replies and failures are logged and never change what the visitor sees; only validation and Loops failures return an error.
 - The API enriches Meta server events with hashed email plus request-derived matching fields such as IP address, user agent, and `_fbp` / `_fbc` cookies when available.
