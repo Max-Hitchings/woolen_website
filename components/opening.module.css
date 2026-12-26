@@ -283,6 +283,11 @@
   }
 }
 
+/* The film covers the picture, so there is no need to move both, unless it has lost its graphics. */
+.stage[data-scene="0"] > picture:has(~ .film[data-on] > canvas:not([data-lost])) {
+  visibility: hidden;
+}
+
 /* The first screen, upright: the whole hat stands in the middle of the room between the
    header and the words, as large as that room allows. Worked out here rather than in
    script, so the first paint is already right; `--open` in lib/opening.ts then hands
@@ -329,11 +334,6 @@
     .stage[data-scene="0"] {
       --py: 0.6;
     }
-  }
-
-  /* The film covers the picture, so there is no need to move both. */
-  .stage[data-scene="0"] > picture:has(~ .film[data-on]) {
-    visibility: hidden;
   }
 
   /* Folding phones are short and broad: the headline takes one line, the words stand closer
