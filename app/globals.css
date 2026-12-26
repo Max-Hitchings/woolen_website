@@ -80,7 +80,7 @@ body {
   --edge-end: var(--night);
   position: relative;
   height: calc(100lvh + 4 * var(--step) + var(--linger) + var(--hold) + 60svh);
-  background-color: var(--edge-end);
+  background-color: var(--night);
 }
 
 @media (min-aspect-ratio: 1/1) {

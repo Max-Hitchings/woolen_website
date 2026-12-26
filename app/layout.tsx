@@ -61,7 +61,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: RETRY_SCRIPTS }} />
       </head>
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("FOUR") }} />
+        <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("FIVE") }} />
         <Suspense fallback={null}>
           <MetaPixel pixelId={metaPixelId} />
         </Suspense>

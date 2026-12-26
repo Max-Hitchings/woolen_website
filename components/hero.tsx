@@ -48,13 +48,6 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => lerp(v, b[i
 if (typeof window !== "undefined" && window.__films && canPlayFilm())
   readAhead(matchMedia(WIDE).matches ? FORMATS.wide : FORMATS.phone);
 
-/** Only someone new, who scrolls before the film is there, sees the shot run from the bench. Whoever comes back is met by the picture they left. */
-let fresh =
-  typeof window !== "undefined" &&
-  !!window.__films &&
-  !location.hash &&
-  (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
-
 function Invite() {
   return <div className={s.cta}>{useJoined() ? <p>You’re on the list.</p> : <JoinButton />}</div>;
 }
@@ -108,6 +101,7 @@ export default function Hero() {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const film = useRef<HTMLDivElement>(null);
+  const ends = useRef<HTMLDivElement>(null);
   const free = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLImageElement>(null);
   const [still, setStill] = useState(false);
@@ -116,6 +110,7 @@ export default function Hero() {
     const root = document.documentElement;
     // Held here, because React empties the refs before it runs the clean-up below.
     const [tr, st, box, rest] = [track.current!, stage.current!, film.current!, free.current!];
+    const soft = ends.current!;
     const fine = detail.current!;
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -144,9 +139,8 @@ export default function Hero() {
     let warm = 0;
     let onScreen = true;
     let asked = false;
-    /** Where the shot begins, if not where the page is. */
-    let from = fresh ? 0 : undefined;
-    fresh = false;
+    /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
+    let from = 0;
     let end = NIGHT;
     let top = NIGHT;
 
@@ -255,7 +249,7 @@ export default function Hero() {
         const behind = Math.abs(reach(target) - reach(x));
         const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
-        busy = player.tick(target, dt, cap, from ?? target, late);
+        busy = player.tick(target, dt, cap, from, late);
         // A film that has just failed has taken the player with it.
         if (player?.live) {
           box.dataset.on = "";
@@ -274,8 +268,10 @@ export default function Hero() {
           const own = clamp((Math.max(e.top[1], e.end[1]) - 90) / 90);
           top = mix(NIGHT, e.top, own);
           end = mix(mix(NIGHT, e.end, own), NIGHT, dark);
-          put(tr, "--edge-top", `rgb(${top.map((c) => 2 * Math.round(c / 2)).join(" ")})`);
-          put(tr, "--edge-end", `rgb(${end.map((c) => 2 * Math.round(c / 2)).join(" ")})`);
+          const [a, b] = [top, end].map((c) => `rgb(${c.map((v) => 2 * Math.round(v / 2)).join(" ")})`);
+          put(soft, "--edge-top", a);
+          put(soft, "--edge-end", b);
+          put(tr, "background-color", b);
         }
       }
       const said = say(now);
@@ -324,8 +320,9 @@ export default function Hero() {
       player?.destroy();
       player = undefined;
       delete box.dataset.on;
-      tr.style.removeProperty("--edge-top");
-      tr.style.removeProperty("--edge-end");
+      put(soft, "--edge-top", "");
+      put(soft, "--edge-end", "");
+      put(tr, "background-color", "");
     };
     const fallBack = () => {
       drop();
@@ -354,6 +351,8 @@ export default function Hero() {
         .then(() => (player === mine ? mine.sharpen(1) : undefined))
         .catch(() => {});
       follow(window.scrollY);
+      const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+      if (visit && visit.type !== "navigate") from = aim();
     };
 
     /** A phone turned on its side stays at the stop it was at. */
@@ -431,6 +430,7 @@ export default function Hero() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={detail} alt="" className={s.fine} />
         </div>
+        <div ref={ends} className={s.ends} />
         {/* Words are laid out in the small viewport, so Safari's toolbar never moves them. */}
         <div className={s.copy}>
           {BEATS.map(({ id }, i) => (
@@ -451,6 +451,7 @@ export default function Hero() {
             <source media={WIDE} srcSet={`/hero/still-wide-${n + 1}.webp`} />
             <img src={`/hero/still-phone-${n + 1}.webp`} alt="" loading="lazy" />
           </picture>
+          <div className={s.ends} />
           <div className={s.copy}>
             <Words beat={n + 1} alone />
           </div>
