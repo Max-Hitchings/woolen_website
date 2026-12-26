@@ -22,6 +22,8 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
+  // Link previews need full addresses for app/opengraph-image.jpg.
+  metadataBase: new URL("https://wearwoolen.com"),
   title: "Woolen — Made for Modern Rituals",
   description:
     "Premium merino wool sauna hats. Protect your hair, skin and health. Extend every session.",
