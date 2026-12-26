@@ -39,6 +39,8 @@ function beforeReact(open: typeof openModal) {
       const form = e.target as HTMLFormElement;
       form.dataset.held = form.querySelector("input")!.value;
       e.preventDefault();
+      // React can already be listening while it starts, and would send it a second time.
+      e.stopPropagation();
     },
     { capture: true, signal },
   );

@@ -24,8 +24,6 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
   }, [status]);
 
   function handleSubmit(e: React.FormEvent) {
-    // Already prevented means lib/before-react.ts has kept this one, and it is sent below.
-    if (e.isDefaultPrevented()) return;
     e.preventDefault();
     send(input.current!.value);
   }
