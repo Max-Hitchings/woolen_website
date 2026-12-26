@@ -7,6 +7,7 @@ import JoinDialog from "@/components/join-dialog";
 import MetaPixel from "@/components/meta-pixel";
 import { SPEED_TEST } from "@/lib/speed-test";
 import { BEFORE_REACT } from "@/lib/before-react";
+import { RETRY_SCRIPTS } from "@/lib/retry-scripts";
 import "./globals.css";
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -57,6 +58,7 @@ export default function RootLayout({
       <head>
         {/* In the body it would wait for the stylesheets. */}
         <script dangerouslySetInnerHTML={{ __html: BEFORE_REACT }} />
+        <script dangerouslySetInnerHTML={{ __html: RETRY_SCRIPTS }} />
       </head>
       <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("AFTER") }} />

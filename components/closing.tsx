@@ -147,7 +147,6 @@ export default function Closing() {
         if (failed) return;
         player = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, away(), fallBack);
         player.onWake = run;
-        void player.sharpen(0).catch(() => {});
       } else if (player && far > vh * 3) drop();
     };
 

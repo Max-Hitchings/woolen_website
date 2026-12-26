@@ -48,6 +48,13 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => lerp(v, b[i
 if (typeof window !== "undefined" && window.__films && canPlayFilm())
   readAhead(matchMedia(WIDE).matches ? FORMATS.wide : FORMATS.phone);
 
+/** Only someone new, who scrolls before the film is there, sees the shot run from the bench. Whoever comes back is met by the picture they left. */
+let fresh =
+  typeof window !== "undefined" &&
+  !!window.__films &&
+  !location.hash &&
+  (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "navigate";
+
 function Invite() {
   return <div className={s.cta}>{useJoined() ? <p>You’re on the list.</p> : <JoinButton />}</div>;
 }
@@ -139,10 +146,9 @@ export default function Hero() {
     let warm = 0;
     let onScreen = true;
     let asked = false;
-    /** What to go on with once the opening is on screen. */
-    const waiting: (() => void)[] = [];
-    /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
-    let from = 0;
+    /** Where the shot begins, if not where the page is. */
+    let from = fresh ? 0 : undefined;
+    fresh = false;
     let end = NIGHT;
     let top = NIGHT;
 
@@ -251,7 +257,7 @@ export default function Hero() {
         const behind = Math.abs(reach(target) - reach(x));
         const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
-        busy = player.tick(target, dt, cap, from, late);
+        busy = player.tick(target, dt, cap, from ?? target, late);
         // A film that has just failed has taken the player with it.
         if (player?.live) {
           box.dataset.on = "";
@@ -309,40 +315,13 @@ export default function Hero() {
       if (over > 0.25) beat = -1;
       else if (beat < 0 || Math.abs(pos - beat) > 0.54) beat = clamp(Math.round(pos), 0, LAST);
       if (beat !== was) since = performance.now();
-      if (onScreen) run();
-      else surround();
-    };
-
-    // The sharp films are most of the page's weight, so neither starts while the opening is off screen, as it is
-    // for a reader who came for the product. This asks the scroll, because the observer has not spoken yet when
-    // the quick films are already in memory. The next page scrolls to its top while this one is still being
-    // cleared away, hence isConnected.
-    const here = () => tr.isConnected && window.scrollY < bottom;
-    const met = () => new Promise<void>((done) => (here() ? done() : waiting.push(done)));
-    const scrolled = (at: number) => {
-      follow(at);
-      if (!here()) return;
       if (!asked && y > 20) {
         asked = true;
         fine.src = finest();
-        void player?.sharpen(1).catch(() => {});
+        if (player) player.reach = stops[LAST + 1];
       }
-      waiting.splice(0).forEach((go) => go());
-    };
-    const sharpen = async (mine: FilmPlayer) => {
-      await mine.ready;
-      // After the back button the page is scrolled to where it was a moment after it is built.
-      await new Promise((done) => setTimeout(done));
-      const below = !here();
-      await met();
-      // Coming up from the page below, the end of the shot is needed first.
-      if (below && asked && player === mine) await mine.sharpen(1).catch(() => {});
-      await met();
-      if (player !== mine) return;
-      await mine.sharpen(0);
-      if (!asked) await new Promise((done) => setTimeout(done, 3000));
-      await met();
-      if (player === mine) await mine.sharpen(1);
+      if (onScreen) run();
+      else surround();
     };
 
     const drop = () => {
@@ -374,10 +353,14 @@ export default function Hero() {
       mine.onWake = run;
       show(warm);
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
-      void sharpen(mine).catch(() => {});
+      // The rest of the page goes before the end of a shot nobody has moved.
+      if (!asked) mine.reach = stops[THREAD];
+      setTimeout(() => {
+        if (player !== mine) return;
+        mine.reach = stops[LAST + 1];
+        run();
+      }, 5000);
       follow(window.scrollY);
-      const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-      if (visit && visit.type !== "navigate") from = aim();
     };
 
     /** A phone turned on its side stays at the stop it was at. */
@@ -404,7 +387,7 @@ export default function Hero() {
     const hidden = () => (document.hidden ? stop() : run());
     const sizes = new ResizeObserver(() => {
       measure();
-      scrolled(window.scrollY);
+      follow(window.scrollY);
     });
 
     start();
@@ -412,7 +395,7 @@ export default function Hero() {
     seen.observe(tr);
     sizes.observe(st);
     sizes.observe(document.body);
-    const off = onScroll(scrolled);
+    const off = onScroll(follow);
     document.addEventListener("visibilitychange", hidden);
     reduced.addEventListener("change", start);
     wide.addEventListener("change", turn);
