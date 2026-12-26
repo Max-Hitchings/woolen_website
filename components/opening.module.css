@@ -23,9 +23,11 @@
   object-position: 50% 82%;
 }
 
-/* Soft ends, so the picture runs into the colour behind Safari's bars. */
-.stage::before,
-.stage::after {
+/* Soft ends, so the picture runs into the colour behind Safari's bars. They have an
+   element of their own: the colours change on most frames, and set any higher up they
+   would restyle everything on the stage each time. */
+.ends::before,
+.ends::after {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -35,7 +37,7 @@
   pointer-events: none;
 }
 
-.stage::after {
+.ends::after {
   inset: auto 0 0;
   height: calc(100lvh - 100svh + 48px);
   background: linear-gradient(to top, var(--edge-end) calc(100lvh - 100svh + 2px), transparent);
@@ -345,7 +347,7 @@
       --clear: 24px;
     }
 
-    .stage[data-scene="0"][data-tone="dark"]::before {
+    .stage[data-scene="0"][data-tone="dark"] .ends::before {
       height: 40px;
     }
 
@@ -438,9 +440,8 @@
 }
 
 @media (min-aspect-ratio: 1/1) {
-  .stage[data-tone="light"]::before,
-  .stage[data-tone="light"]::after {
-    content: none;
+  .stage[data-tone="light"] .ends {
+    display: none;
   }
 
   .stage img,

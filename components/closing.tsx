@@ -206,6 +206,7 @@ export default function Closing() {
           </picture>
         )}
         <div ref={film} className={s.film} role="img" aria-label="The hat settles back onto the sauna bench" />
+        <div className={s.ends} />
         <div className={s.copy}>
           <div ref={join} className={s.join}>
             <div className={s.floor} />
