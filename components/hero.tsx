@@ -101,6 +101,7 @@ export default function Hero() {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const film = useRef<HTMLDivElement>(null);
+  const ends = useRef<HTMLDivElement>(null);
   const free = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLImageElement>(null);
   const [still, setStill] = useState(false);
@@ -109,6 +110,7 @@ export default function Hero() {
     const root = document.documentElement;
     // Held here, because React empties the refs before it runs the clean-up below.
     const [tr, st, box, rest] = [track.current!, stage.current!, film.current!, free.current!];
+    const soft = ends.current!;
     const fine = detail.current!;
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -248,7 +250,8 @@ export default function Hero() {
         const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
         busy = player.tick(target, dt, cap, from, late);
-        if (player.live) {
+        // A film that has just failed has taken the player with it.
+        if (player?.live) {
           box.dataset.on = "";
           // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
           const stay = wide.matches ? 0 : clamp((y - lastAt) / (exit - lastAt));
@@ -265,8 +268,10 @@ export default function Hero() {
           const own = clamp((Math.max(e.top[1], e.end[1]) - 90) / 90);
           top = mix(NIGHT, e.top, own);
           end = mix(mix(NIGHT, e.end, own), NIGHT, dark);
-          put(tr, "--edge-top", `rgb(${top.map((c) => 2 * Math.round(c / 2)).join(" ")})`);
-          put(tr, "--edge-end", `rgb(${end.map((c) => 2 * Math.round(c / 2)).join(" ")})`);
+          const [a, b] = [top, end].map((c) => `rgb(${c.map((v) => 2 * Math.round(v / 2)).join(" ")})`);
+          put(soft, "--edge-top", a);
+          put(soft, "--edge-end", b);
+          put(tr, "background-color", b);
         }
       }
       const said = say(now);
@@ -315,8 +320,9 @@ export default function Hero() {
       player?.destroy();
       player = undefined;
       delete box.dataset.on;
-      tr.style.removeProperty("--edge-top");
-      tr.style.removeProperty("--edge-end");
+      put(soft, "--edge-top", "");
+      put(soft, "--edge-end", "");
+      put(tr, "background-color", "");
     };
     const fallBack = () => {
       drop();
@@ -344,11 +350,6 @@ export default function Hero() {
         .then(() => (asked ? undefined : new Promise((done) => setTimeout(done, 3000))))
         .then(() => (player === mine ? mine.sharpen(1) : undefined))
         .catch(() => {});
-      // The quick films arrive on their own time, so keep looking until there is a picture.
-      const wait = setInterval(() => {
-        if (player !== mine || mine.live) clearInterval(wait);
-        if (player === mine) run();
-      }, 50);
       follow(window.scrollY);
       const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
       if (visit && visit.type !== "navigate") from = aim();
@@ -429,6 +430,7 @@ export default function Hero() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={detail} alt="" className={s.fine} />
         </div>
+        <div ref={ends} className={s.ends} />
         {/* Words are laid out in the small viewport, so Safari's toolbar never moves them. */}
         <div className={s.copy}>
           {BEATS.map(({ id }, i) => (
@@ -449,6 +451,7 @@ export default function Hero() {
             <source media={WIDE} srcSet={`/hero/still-wide-${n + 1}.webp`} />
             <img src={`/hero/still-phone-${n + 1}.webp`} alt="" loading="lazy" />
           </picture>
+          <div className={s.ends} />
           <div className={s.copy}>
             <Words beat={n + 1} alone />
           </div>

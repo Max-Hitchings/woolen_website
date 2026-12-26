@@ -5,6 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 import JoinDialog from "@/components/join-dialog";
 import MetaPixel from "@/components/meta-pixel";
+import { BEFORE_REACT } from "@/lib/before-react";
 import { SPEED_TEST } from "@/lib/speed-test";
 import "./globals.css";
 
@@ -53,8 +54,12 @@ export default function RootLayout({
       lang="en"
       className={`${cormorantGaramond.variable} ${dmSans.variable}`}
     >
+      <head>
+        {/* In the body it would wait for the stylesheets. */}
+        <script dangerouslySetInnerHTML={{ __html: BEFORE_REACT }} />
+      </head>
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("ONE") }} />
+        <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("TWO") }} />
         <Suspense fallback={null}>
           <MetaPixel pixelId={metaPixelId} />
         </Suspense>

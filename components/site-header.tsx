@@ -107,14 +107,20 @@ export default function SiteHeader({ overFilm = false }: { overFilm?: boolean })
         </Link>
         <nav aria-label="Main">{links}</nav>
         <JoinButton className={s.join} />
-        <button type="button" className={s.menuButton} aria-haspopup="dialog" onClick={() => openModal(menu.current!)}>
+        <button
+          type="button"
+          className={s.menuButton}
+          aria-haspopup="dialog"
+          data-opens="menu"
+          onClick={() => openModal(menu.current!)}
+        >
           Menu
         </button>
       </header>
-      <dialog ref={menu} className={s.menu} aria-label="Menu">
+      <dialog ref={menu} id="menu" className={s.menu} aria-label="Menu" suppressHydrationWarning>
         <div>
           <span className={s.wordmark}>woolen</span>
-          <button type="button" className={s.menuButton} onClick={() => menu.current!.close()}>
+          <button type="button" className={s.menuButton} data-closes onClick={() => menu.current!.close()}>
             Close
           </button>
         </div>
