@@ -173,3 +173,6 @@ export class Reel {
     return { i: lo, t };
   }
 }
+
+/** What it takes to draw a film, however it is loaded. */
+export type Film = Pick<Reel, "head" | "motion" | "samples" | "at">;
