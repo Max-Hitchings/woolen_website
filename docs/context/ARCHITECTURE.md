@@ -11,7 +11,7 @@ The repo is a Next.js App Router site with a marketing-first homepage, a small s
 - `/contact` - contact page
 - `/shipping` - shipping policy page
 - `/returns` - returns policy page
-- `/api/waitlist` - POST endpoint for waitlist submissions
+- `/api/waitlist` - POST endpoint for waitlist submissions; HEAD does nothing but start the function
 
 ## Homepage Composition
 The homepage is assembled in `app/page.tsx`:
@@ -53,6 +53,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 ## Waitlist / Data Flow
 - `home-waitlist-form.tsx` is the only form: in the product section, at the end of every page, and in the dialog that every join button opens (`join-dialog.tsx`). It submits through `lib/use-waitlist.ts`, which also remembers in the browser that someone has joined.
 - The hook generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
+- Entering an email field sends one HEAD per page load (`wakeWaitlist` in `lib/use-waitlist.ts`), because the function sleeps between visitors and takes most of a second to start.
 - The API validates request shape and email format, creates or reuses a Loops contact, and returns JSON success or error responses.
 - On successful or duplicate Loops responses, the API also sends a Meta Conversions API `Lead` event with the same `event_id` used by the browser event so Meta can deduplicate both signals.
 - The Meta request runs after the signup response is sent, with a 10 second timeout. Its replies and failures are logged and never change what the visitor sees; only validation and Loops failures return an error.
