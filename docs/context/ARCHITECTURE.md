@@ -36,6 +36,8 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `components/content-page-shell.tsx` provides the shared structure for supporting content pages: solid nav, page intro section, page content, optional waitlist section, and footer.
 - Content pages use a repeated editorial section pattern with compact labels, serif headings, and light sans-serif body copy.
 
+- `lib/before-react.ts` is written into the `<head>` as text and works from the first paint, seconds before React on a slow connection. It opens and closes every dialog (`data-opens="<dialog id>"` on a button, `data-closes` on what closes it), holds the address of a form sent early (`data-held`, which `home-waitlist-form.tsx` picks up), and fetches a script again if the connection drops while the page loads. It can use nothing from outside its own function.
+
 ## Styling / Animation Approach
 - Components are styled with CSS modules. Tailwind supplies the base reset and is available for utility classes, but only `sr-only` is used.
 - Brand styling emphasizes muted earth tones, large whitespace, serif-led headings, and subtle overlays.
