@@ -258,7 +258,8 @@ export default function Hero() {
         const i = Math.min(Math.floor(reach(x)), LAST);
         const cap = ((stops[i + 1] - stops[i]) / PACE[i]) * 1.4 * (1 + Math.max(behind - 1.2, 0));
         busy = player.tick(target, dt, cap, from ?? target, late);
-        if (player.live) {
+        // A film that has just failed has taken the player with it.
+        if (player?.live) {
           box.dataset.on = "";
           // The picture keeps drawing nearer while the temperatures stay, so the page never feels stuck.
           const stay = wide.matches ? 0 : clamp((y - lastAt) / (exit - lastAt));
@@ -359,11 +360,6 @@ export default function Hero() {
         mine.reach = stops[LAST + 1];
         run();
       }, 5000);
-      // The quick films arrive on their own time, so keep looking until there is a picture.
-      const wait = setInterval(() => {
-        if (player !== mine || mine.live) clearInterval(wait);
-        if (player === mine) run();
-      }, 50);
       follow(window.scrollY);
     };
 

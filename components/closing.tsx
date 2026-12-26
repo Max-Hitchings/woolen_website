@@ -28,6 +28,8 @@ export default function Closing() {
     const wide = matchMedia(WIDE);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let player: FilmPlayer | undefined;
+    /** The film cannot be shown here, so there is no use in trying again at every scroll. */
+    let failed = false;
     let y = window.scrollY;
     let [top, travel, vh] = [0, 1, 1];
     /** Where the last words before the shot, which scroll up over its first moments, have left the screen. */
@@ -70,6 +72,8 @@ export default function Closing() {
         const landed = ramp(p, 0.04, 0.72);
         // Back up at the words, the room clears twice as fast to make way for them.
         busy = player.tick(full * (1 - landed), dt, full / (y < clear ? 0.35 : 0.7), full, late);
+        // If the film has just failed, the player is gone and a frame without it is on its way.
+        if (!player) return;
         if (player.live) {
           down = 1 - player.x / full;
           light = player.edges().light;
@@ -129,6 +133,7 @@ export default function Closing() {
       sec.removeAttribute("data-dark");
     };
     const fallBack = () => {
+      failed = true;
       drop();
       setStill(true);
       words.toggleAttribute("data-on", true);
@@ -139,13 +144,11 @@ export default function Closing() {
     const near = () => {
       const far = Math.max(top - (y + vh), y - (top + travel + vh));
       if (!player && far < vh * 1.5) {
-        if (!canPlayFilm()) return;
+        if (failed) return;
         player = new FilmPlayer(box, wide.matches ? FORMATS.wide : FORMATS.phone, away(), fallBack);
         player.onWake = run;
-        waiting = window.setInterval(() => (player && !player.live ? run() : clearInterval(waiting)), 60);
       } else if (player && far > vh * 3) drop();
     };
-    let waiting = 0;
 
     const follow = (at: number) => {
       y = at;
@@ -154,6 +157,7 @@ export default function Closing() {
     };
     const begin = () => {
       drop();
+      failed = false;
       if (canPlayFilm()) {
         setStill(false);
         words.removeAttribute("data-on");
@@ -183,7 +187,6 @@ export default function Closing() {
     return () => {
       off();
       sizes.disconnect();
-      clearInterval(waiting);
       cancelAnimationFrame(raf);
       words.removeEventListener("focusin", reach);
       document.removeEventListener("visibilitychange", hidden);
