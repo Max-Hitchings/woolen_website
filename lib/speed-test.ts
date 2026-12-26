@@ -3,6 +3,19 @@ function speedTest(name: string) {
   const born = performance.now();
   const gaps: { t: number; ms: number; y: number }[] = [];
   let [last, moved, y, film] = [0, 0, 0, 0];
+  // How often the picture goes from the sharp film back to the soft one.
+  let [soft, wide, wasSharp] = [0, 0, false];
+  const gl = WebGL2RenderingContext.prototype;
+  const [size, paint] = [gl.uniform2f, gl.drawArrays];
+  gl.uniform2f = function (at, a, b) {
+    if (b > 300) wide = a;
+    size.call(this, at, a, b);
+  };
+  gl.drawArrays = function (mode, first, count) {
+    pass = Math.max(pass, wide);
+    paint.call(this, mode, first, count);
+  };
+  let pass = 0;
   const box = document.createElement("div");
   box.style.cssText =
     "position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:99999;padding:8px 10px;background:#000c;color:#fff;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre;border-radius:6px;pointer-events:none";
@@ -21,11 +34,18 @@ function speedTest(name: string) {
       "scroll frames  " + run.length + ", late " + (run.length ? ((100 * late.length) / run.length).toFixed(1) + "%" : "-"),
       "freeze, scroll " + most(run),
       "freeze, end    " + most(end),
+      "sharp to soft  " + soft,
     ].join("\n");
   };
   const tick = (now: number) => {
     if (last && now - last < 3000) gaps.push({ t: now - born, ms: now - last, y: now - moved < 250 ? y : 0 });
     last = now;
+    if (pass) {
+      const sharp = pass > 600;
+      if (wasSharp && !sharp) soft++;
+      wasSharp = sharp;
+      pass = 0;
+    }
     if (!film && document.querySelector("canvas")?.parentElement?.hasAttribute("data-on")) film = now;
     requestAnimationFrame(tick);
   };
