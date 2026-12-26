@@ -139,6 +139,8 @@ export default function Hero() {
     let warm = 0;
     let onScreen = true;
     let asked = false;
+    /** What to go on with once the opening is on screen. */
+    const waiting: (() => void)[] = [];
     /** Where the shot begins: at the bench, unless the reader comes back to a page they had scrolled. */
     let from = 0;
     let end = NIGHT;
@@ -307,13 +309,40 @@ export default function Hero() {
       if (over > 0.25) beat = -1;
       else if (beat < 0 || Math.abs(pos - beat) > 0.54) beat = clamp(Math.round(pos), 0, LAST);
       if (beat !== was) since = performance.now();
+      if (onScreen) run();
+      else surround();
+    };
+
+    // The sharp films are most of the page's weight, so neither starts while the opening is off screen, as it is
+    // for a reader who came for the product. This asks the scroll, because the observer has not spoken yet when
+    // the quick films are already in memory. The next page scrolls to its top while this one is still being
+    // cleared away, hence isConnected.
+    const here = () => tr.isConnected && window.scrollY < bottom;
+    const met = () => new Promise<void>((done) => (here() ? done() : waiting.push(done)));
+    const scrolled = (at: number) => {
+      follow(at);
+      if (!here()) return;
       if (!asked && y > 20) {
         asked = true;
         fine.src = finest();
         void player?.sharpen(1).catch(() => {});
       }
-      if (onScreen) run();
-      else surround();
+      waiting.splice(0).forEach((go) => go());
+    };
+    const sharpen = async (mine: FilmPlayer) => {
+      await mine.ready;
+      // After the back button the page is scrolled to where it was a moment after it is built.
+      await new Promise((done) => setTimeout(done));
+      const below = !here();
+      await met();
+      // Coming up from the page below, the end of the shot is needed first.
+      if (below && asked && player === mine) await mine.sharpen(1).catch(() => {});
+      await met();
+      if (player !== mine) return;
+      await mine.sharpen(0);
+      if (!asked) await new Promise((done) => setTimeout(done, 3000));
+      await met();
+      if (player === mine) await mine.sharpen(1);
     };
 
     const drop = () => {
@@ -345,11 +374,7 @@ export default function Hero() {
       mine.onWake = run;
       show(warm);
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
-      void mine.ready
-        .then(() => mine.sharpen(0))
-        .then(() => (asked ? undefined : new Promise((done) => setTimeout(done, 3000))))
-        .then(() => (player === mine ? mine.sharpen(1) : undefined))
-        .catch(() => {});
+      void sharpen(mine).catch(() => {});
       follow(window.scrollY);
       const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
       if (visit && visit.type !== "navigate") from = aim();
@@ -379,7 +404,7 @@ export default function Hero() {
     const hidden = () => (document.hidden ? stop() : run());
     const sizes = new ResizeObserver(() => {
       measure();
-      follow(window.scrollY);
+      scrolled(window.scrollY);
     });
 
     start();
@@ -387,7 +412,7 @@ export default function Hero() {
     seen.observe(tr);
     sizes.observe(st);
     sizes.observe(document.body);
-    const off = onScroll(follow);
+    const off = onScroll(scrolled);
     document.addEventListener("visibilitychange", hidden);
     reduced.addEventListener("change", start);
     wide.addEventListener("change", turn);
