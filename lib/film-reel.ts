@@ -71,6 +71,8 @@ export class Reel {
   head?: Header;
   motion?: Motion;
   samples: Uint8Array<ArrayBuffer>[] = [];
+  /** Called whenever more of the film has arrived. */
+  readonly heard = new Set<() => void>();
   /** Settles once everything has arrived; rejects when it never will. */
   readonly done: Promise<void>;
 
@@ -151,9 +153,15 @@ export class Reel {
     const side = await need(head.side);
     void decoder()
       .unpack(head, side)
-      .then((m) => (this.motion = m));
+      .then((m) => {
+        this.motion = m;
+        this.heard.forEach((f) => f());
+      });
     this.head = head;
-    for (let i = 0; i < head.s.length; i++) this.samples[i] = await need(head.s[i]);
+    for (let i = 0; i < head.s.length; i++) {
+      this.samples[i] = await need(head.s[i]);
+      this.heard.forEach((f) => f());
+    }
   }
 
   /** The two frames around full-size frame x, and how far between them it is. */
