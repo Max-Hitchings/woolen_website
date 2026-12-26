@@ -188,12 +188,31 @@ export class FilmPlayer {
 
   /** Start on the sharp film of one part. */
   sharpen(part: number) {
-    this.sharp[part] ??= Reel.of(this.format.sharp[part]);
-    return this.sharp[part].done.catch((e) => {
+    const reel = (this.sharp[part] ??= Reel.of(this.format.sharp[part]));
+    if (!this.gone) {
+      reel.heard.add(this.look);
+      // Another canvas may have loaded it already, and then there is no more to hear.
+      this.look();
+    }
+    return reel.done.catch((e) => {
       this.dull[part] = true;
       throw e;
     });
   }
+
+  /** Whether the picture can get sharper from here: all that the playhead needs has arrived, in the order it is sent. */
+  private get due() {
+    const spot = this.find(this.x);
+    const reel = this.sharp[spot.part];
+    if (this.fade === 1 || this.dull[spot.part] || !reel?.head || !reel.motion) return false;
+    const { i, t } = reel.at(spot.x);
+    return !!reel.samples[t ? i + 1 : i];
+  }
+
+  /** At rest the player sleeps until the sharp film has got as far as the playhead. */
+  private look = () => {
+    if (this.due) this.onWake?.();
+  };
 
   get ready() {
     return Promise.all(this.quick.map((r) => r.done));
@@ -542,7 +561,8 @@ export class FilmPlayer {
     }
     this.fade = sharp ? Math.min(this.fade + dt / FADE, 1) : 0;
     this.draw(next, sharp);
-    return moving || next !== target || (this.fade < 1 && !this.dull[this.find(next).part]) || this.uploads.length > 0 || this.feeds.some(Boolean);
+    const filling = !this.quick.every((r) => r.head) || this.uploads.length > 0 || this.feeds.some(Boolean);
+    return moving || next !== target || this.due || filling;
   }
 
   /** Where refreshes keep coming late, draw fewer pixels. */
@@ -640,6 +660,7 @@ export class FilmPlayer {
 
   destroy() {
     this.gone = true;
+    this.sharp.forEach((r) => r.heard.delete(this.look));
     this.canvas.remove();
     clearTimeout(this.lost);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
