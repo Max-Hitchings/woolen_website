@@ -100,6 +100,11 @@ function queueMetaLeadEvent(event: Parameters<typeof sendMetaLeadEvent>[0]) {
   });
 }
 
+/** Does nothing but start the function, so it is awake by the time someone joins (lib/use-waitlist.ts). */
+export function HEAD() {
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { email, eventId } = await request.json();

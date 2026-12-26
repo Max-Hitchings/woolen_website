@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useJoined, useWaitlist } from "@/lib/use-waitlist";
+import { useJoined, useWaitlist, wakeWaitlist } from "@/lib/use-waitlist";
 import s from "./site.module.css";
 
 type Props = {
@@ -18,6 +18,11 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
   const input = useRef<HTMLInputElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
   const failed = status === "error";
+
+  // The field may have been tapped before React was here.
+  useEffect(() => {
+    if (document.activeElement?.id === id) wakeWaitlist();
+  }, [id]);
 
   useEffect(() => {
     if (status === "success") done.current?.focus({ preventScroll: true });
@@ -49,6 +54,7 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
               id={id}
               type="email"
               autoComplete="email"
+              onFocus={wakeWaitlist}
               onChange={failed ? clear : undefined}
               placeholder="name@example.com"
               aria-invalid={failed || undefined}
