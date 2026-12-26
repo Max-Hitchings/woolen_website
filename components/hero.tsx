@@ -314,7 +314,7 @@ export default function Hero() {
       if (!asked && y > 20) {
         asked = true;
         fine.src = finest();
-        if (player) player.reach = stops[LAST + 1];
+        void player?.sharpen(1).catch(() => {});
       }
       if (onScreen) run();
       else surround();
@@ -348,13 +348,11 @@ export default function Hero() {
       mine.onWake = run;
       show(warm);
       set = gather(st, wide.matches ? FORMATS.wide : FORMATS.phone);
-      // The rest of the page goes before the end of a shot nobody has moved.
-      if (!asked) mine.reach = stops[THREAD];
-      setTimeout(() => {
-        if (player !== mine) return;
-        mine.reach = stops[LAST + 1];
-        run();
-      }, 5000);
+      void mine.ready
+        .then(() => mine.sharpen(0))
+        .then(() => (asked ? undefined : new Promise((done) => setTimeout(done, 3000))))
+        .then(() => (player === mine ? mine.sharpen(1) : undefined))
+        .catch(() => {});
       follow(window.scrollY);
     };
 

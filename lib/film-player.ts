@@ -16,10 +16,9 @@
  * separately in the same way.
  */
 import { decoder, Feed, type Picture } from "./film-decoder";
-import { cell, Reel, type Film } from "./film-reel";
+import { cell, Reel } from "./film-reel";
 import type { Format } from "./films";
 import { isAndroid } from "./scroll";
-import { look, SharpReel } from "./sharp-film";
 
 const BEHIND = 5;
 const AHEAD = 8;
@@ -130,7 +129,7 @@ export function readAhead(format: Format) {
 
 type Frame = { tex: WebGLTexture[]; nv12: boolean; full: boolean; packed: boolean };
 /** The motion textures of the gap last drawn, one set for each tier so a fade does not swap them back and forth. */
-type Gap = { tex: WebGLTexture[]; reel?: Film; i: number };
+type Gap = { tex: WebGLTexture[]; reel?: Reel; i: number };
 
 export class FilmPlayer {
   /** Position on screen, in full-size frames across both films; -1 before the first picture. */
@@ -144,11 +143,7 @@ export class FilmPlayer {
   private parts: number;
   private speed = 0;
   private quick: Reel[];
-  private sharp: SharpReel[];
-  /** The last full-size frame to have the sharp film for, wherever the reader is. */
-  reach: number;
-  /** The whole shot in quick frames goes before any of it in sharp ones. */
-  private read = false;
+  private sharp: Reel[] = [];
   private gl?: WebGL2RenderingContext;
   /** The shader while the browser builds it, what tells us it is built, and until when we ask. */
   private linking?: { prog: WebGLProgram; ext: KHR_parallel_shader_compile | null; until: number };
@@ -161,9 +156,9 @@ export class FilmPlayer {
   private uploads: { part: number; i: number; pic: Picture }[] = [];
   private gaps: Gap[] = [];
   /** The two sharp frames last drawn. */
-  private pair: { reel?: Film; i: number; frame?: Frame }[] = [{ i: -1 }, { i: -1 }];
+  private pair: { reel?: Reel; i: number; frame?: Frame }[] = [{ i: -1 }, { i: -1 }];
   private near = new Map<number, Picture>();
-  private nearReel?: Film;
+  private nearReel?: Reel;
   private nearFeed?: Feed;
   private asPictures = false;
   private android = isAndroid();
@@ -192,15 +187,41 @@ export class FilmPlayer {
     this.parts = until > format.last[0] ? 2 : 1;
     this.across = format.across;
     this.quick = quickReels(format).slice(0, this.parts);
-    const [cut, rest] = format.last;
-    this.sharp = [SharpReel.of(format.sharp[0], 0, cut), SharpReel.of(format.sharp[1], cut, cut + rest)].slice(0, this.parts);
-    this.reach = until;
-    Promise.all(this.quick.map((r) => r.done)).then(
-      () => (this.read = true),
-      (e) => this.fail((e as Error).message),
-    );
+    for (const reel of this.quick) reel.done.catch((e) => this.fail((e as Error).message));
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onRestored);
+  }
+
+  /** Start on the sharp film of one part. */
+  sharpen(part: number) {
+    const reel = (this.sharp[part] ??= Reel.of(this.format.sharp[part]));
+    if (!this.gone) {
+      reel.heard.add(this.look);
+      // Another canvas may have loaded it already, and then there is no more to hear.
+      this.look();
+    }
+    return reel.done.catch((e) => {
+      this.dull[part] = true;
+      throw e;
+    });
+  }
+
+  /** Whether the picture can get sharper from here: all that the playhead needs has arrived, in the order it is sent. */
+  private get due() {
+    const spot = this.find(this.x);
+    const reel = this.sharp[spot.part];
+    if (this.fade === 1 || this.dull[spot.part] || !reel?.head || !reel.motion) return false;
+    const { i, t } = reel.at(spot.x);
+    return !!reel.samples[t ? i + 1 : i];
+  }
+
+  /** At rest the player sleeps until the sharp film has got as far as the playhead. */
+  private look = () => {
+    if (this.due) this.onWake?.();
+  };
+
+  get ready() {
+    return Promise.all(this.quick.map((r) => r.done));
   }
 
   private onLost = (e: Event) => {
@@ -303,7 +324,7 @@ export class FilmPlayer {
   }
 
   /** Puts a decoded picture on the graphics chip, into `old` where there is one of the same kind. */
-  private upload(reel: Film, pic: Picture, small: boolean, old?: Frame): Frame {
+  private upload(reel: Reel, pic: Picture, small: boolean, old?: Frame): Frame {
     const gl = this.gl!;
     const { w, h } = reel.head!;
     const packed = "bmp" in pic;
@@ -574,8 +595,8 @@ export class FilmPlayer {
     }
     this.fade = sharp ? Math.min(this.fade + dt / FADE, 1) : 0;
     this.draw(next, sharp);
-    const hope = look(this.sharp, next, target, this.reach, !this.read);
-    return moving || next !== target || (this.fade < 1 && hope && !this.dull[this.find(next).part]) || this.uploads.length > 0 || this.feeds.some(Boolean);
+    const filling = !this.quick.every((r) => r.head) || this.uploads.length > 0 || this.feeds.some(Boolean);
+    return moving || next !== target || this.due || filling;
   }
 
   /** Where refreshes keep coming late, draw fewer pixels. */
@@ -607,7 +628,7 @@ export class FilmPlayer {
     this.live = true;
   }
 
-  private pass(tier: number, { reel, i, t, a, b }: { reel: Film; i: number; t: number; a: Frame; b: Frame }, alpha: number) {
+  private pass(tier: number, { reel, i, t, a, b }: NonNullable<ReturnType<FilmPlayer["quickAt"]>>, alpha: number) {
     const gl = this.gl!;
     const h = reel.head!;
     const gap = this.gaps[tier];
@@ -673,6 +694,7 @@ export class FilmPlayer {
 
   destroy() {
     this.gone = true;
+    this.sharp.forEach((r) => r.heard.delete(this.look));
     this.canvas.remove();
     clearTimeout(this.lost);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);

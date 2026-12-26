@@ -5,9 +5,9 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 import JoinDialog from "@/components/join-dialog";
 import MetaPixel from "@/components/meta-pixel";
-import { SPEED_TEST } from "@/lib/speed-test";
 import { BEFORE_REACT } from "@/lib/before-react";
 import { RETRY_SCRIPTS } from "@/lib/retry-scripts";
+import { SPEED_TEST } from "@/lib/speed-test";
 import "./globals.css";
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -61,7 +61,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: RETRY_SCRIPTS }} />
       </head>
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("THREE") }} />
+        <script dangerouslySetInnerHTML={{ __html: SPEED_TEST("FOUR") }} />
         <Suspense fallback={null}>
           <MetaPixel pixelId={metaPixelId} />
         </Suspense>
