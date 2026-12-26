@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { openModal } from "@/lib/open-modal";
 import { isAndroid } from "@/lib/scroll";
 import { useJoined } from "@/lib/use-waitlist";
 import JoinButton from "./join-button";
@@ -84,6 +85,7 @@ export default function SiteHeader({ overFilm = false }: { overFilm?: boolean })
 
   /** On the homepage the product is one jump away, not a ride through the whole film. */
   const go = (e: React.MouseEvent, href: string) => {
+    menu.current!.close();
     const target = path === "/" && href.startsWith("/#") && document.getElementById(href.slice(2));
     if (!target) return;
     e.preventDefault();
@@ -105,14 +107,20 @@ export default function SiteHeader({ overFilm = false }: { overFilm?: boolean })
         </Link>
         <nav aria-label="Main">{links}</nav>
         <JoinButton className={s.join} />
-        <button type="button" className={s.menuButton} aria-haspopup="dialog" data-opens="menu">
+        <button
+          type="button"
+          className={s.menuButton}
+          aria-haspopup="dialog"
+          data-opens="menu"
+          onClick={() => openModal(menu.current!)}
+        >
           Menu
         </button>
       </header>
       <dialog ref={menu} id="menu" className={s.menu} aria-label="Menu" suppressHydrationWarning>
         <div>
           <span className={s.wordmark}>woolen</span>
-          <button type="button" className={s.menuButton} data-closes>
+          <button type="button" className={s.menuButton} data-closes onClick={() => menu.current!.close()}>
             Close
           </button>
         </div>

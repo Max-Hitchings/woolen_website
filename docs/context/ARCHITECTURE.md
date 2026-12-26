@@ -35,8 +35,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `components/meta-pixel.tsx` is mounted from `app/layout.tsx` and is responsible for Meta Pixel bootstrap, `PageView` tracking on client-side navigation, and persistence of `_fbc` from inbound `fbclid` params.
 - `components/content-page-shell.tsx` provides the shared structure for supporting content pages: solid nav, page intro section, page content, optional waitlist section, and footer.
 - Content pages use a repeated editorial section pattern with compact labels, serif headings, and light sans-serif body copy.
-
-- `lib/before-react.ts` is written into the `<head>` as text and works from the first paint, seconds before React on a slow connection. It opens and closes every dialog (`data-opens="<dialog id>"` on a button, `data-closes` on what closes it), holds the address of a form sent early (`data-held`, which `home-waitlist-form.tsx` picks up), and fetches a script again if the connection drops while the page loads. It can use nothing from outside its own function.
+- `lib/before-react.ts` is written into the `<head>` as text and answers taps from the first paint until React starts, seconds later on a slow connection. It opens and closes the dialogs (`data-opens="<dialog id>"` on a button, `data-closes` on what closes it) and keeps the address of a form sent early (`data-held`, which `home-waitlist-form.tsx` sends). It stops for good when `join-dialog.tsx` announces `react-ready`; the components' own handlers do the same work after that, and would without it. It can use nothing from outside its own function.
 
 ## Styling / Animation Approach
 - Components are styled with CSS modules. Tailwind supplies the base reset and is available for utility classes, but only `sr-only` is used.

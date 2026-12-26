@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useJoined, useWaitlist } from "@/lib/use-waitlist";
 import s from "./site.module.css";
 
@@ -23,12 +23,15 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
     if (status === "success") done.current?.focus({ preventScroll: true });
   }, [status]);
 
-  /** Sends the address once for every time the form is submitted, which lib/before-react.ts marks. */
-  function send() {
-    const form = input.current?.form;
-    const email = form?.dataset.held?.trim();
-    if (email === undefined) return;
-    delete form!.dataset.held;
+  function handleSubmit(e: React.FormEvent) {
+    // Already prevented means lib/before-react.ts has kept this one, and it is sent below.
+    if (e.isDefaultPrevented()) return;
+    e.preventDefault();
+    send(input.current!.value);
+  }
+
+  function send(value: string) {
+    const email = value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       reject("Check your email address. It should look like name@example.com.");
       input.current!.focus();
@@ -37,8 +40,14 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
     void join(email);
   }
 
-  // It may have been submitted before React was here.
-  useEffect(send);
+  /** Sends an address that was submitted before React was here. */
+  useLayoutEffect(() => {
+    const form = input.current?.form;
+    const held = form?.dataset.held;
+    if (held === undefined) return;
+    delete form!.dataset.held;
+    send(held);
+  });
 
   return (
     <div className={s.form} data-tone={tone} data-waitlist-form={inline ? "" : undefined}>
@@ -47,7 +56,7 @@ export default function HomeWaitlistForm({ id, tone = "light", inline = true }: 
           {inline && "You’re on the list. "}We’ll email you when we launch.
         </p>
       ) : (
-        <form onSubmit={send} noValidate suppressHydrationWarning>
+        <form onSubmit={handleSubmit} noValidate suppressHydrationWarning>
           <label htmlFor={id}>Email address</label>
           <div className={s.row}>
             <input
