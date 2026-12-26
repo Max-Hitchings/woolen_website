@@ -36,6 +36,19 @@ const remember = () => {
 
 export const useJoined = () => useSyncExternalStore(subscribe, read, () => false);
 
+let woken = false;
+
+/**
+ * The signup function sleeps when nobody has used it for a few minutes and takes most of a second to
+ * start. It is started, once, while the address is still being entered.
+ */
+export function wakeWaitlist() {
+  if (woken || read()) return;
+  woken = true;
+  // It only saves time: if it fails, joining starts the function itself.
+  fetch("/api/waitlist", { method: "HEAD" }).catch(() => {});
+}
+
 /** Sends an email address to the waitlist API and reports the lead once it is accepted. */
 export function useWaitlist() {
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");

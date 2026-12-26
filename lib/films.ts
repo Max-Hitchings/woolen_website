@@ -2,7 +2,8 @@
  * The films of the opening. Each is there twice: a quick one, small enough to
  * arrive within a second, and a sharp one that takes over where the reader is.
  * Names carry a hash of the content, so a cached page never meets a film it
- * cannot read. Built by render/scripts/shrink.py.
+ * cannot read. Built by render/scripts/shrink.py, and the sharp ones, which are
+ * folders, cut up by split.py.
  */
 export type Format = {
   /** Opening film, then the return, which starts on the opening's last frame. */
@@ -18,14 +19,14 @@ export type Format = {
 export const FORMATS: { phone: Format; wide: Format } = {
   phone: {
     quick: ["/hero/iphone-quick-f5a9c409.film", "/hero/return-iphone-quick-7683c134.film"],
-    sharp: ["/hero/iphone-sharp-65289b88.film", "/hero/return-iphone-sharp-922ed7d3.film"],
+    sharp: ["/hero/iphone-sharp-e0c713f6", "/hero/return-iphone-sharp-8a1630eb"],
     last: [178, 96],
     aspect: 1206 / 2622,
     across: 960,
   },
   wide: {
     quick: ["/hero/desktop-quick-35d346b2.film", "/hero/return-desktop-quick-7b70b8ab.film"],
-    sharp: ["/hero/desktop-sharp-bfa1bc3d.film", "/hero/return-desktop-sharp-6fcf7fef.film"],
+    sharp: ["/hero/desktop-sharp-42bc8aaa", "/hero/return-desktop-sharp-266a803d"],
     last: [140, 68],
     aspect: 16 / 9,
     across: 1920,
