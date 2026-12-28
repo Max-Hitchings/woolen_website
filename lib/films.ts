@@ -17,15 +17,15 @@ export type Format = {
 
 export const FORMATS: { phone: Format; wide: Format } = {
   phone: {
-    quick: ["/hero/iphone-quick-f5a9c409.film", "/hero/return-iphone-quick-7683c134.film"],
-    sharp: ["/hero/iphone-sharp-65289b88.film", "/hero/return-iphone-sharp-922ed7d3.film"],
+    quick: ["/hero/iphone-quick-05f0f622.film", "/hero/return-iphone-quick-7683c134.film"],
+    sharp: ["/hero/iphone-sharp-cda3ac59.film", "/hero/return-iphone-sharp-922ed7d3.film"],
     last: [178, 96],
     aspect: 1206 / 2622,
     across: 960,
   },
   wide: {
-    quick: ["/hero/desktop-quick-35d346b2.film", "/hero/return-desktop-quick-7b70b8ab.film"],
-    sharp: ["/hero/desktop-sharp-bfa1bc3d.film", "/hero/return-desktop-sharp-6fcf7fef.film"],
+    quick: ["/hero/desktop-quick-0d4d4f5d.film", "/hero/return-desktop-quick-7b70b8ab.film"],
+    sharp: ["/hero/desktop-sharp-1ba863bb.film", "/hero/return-desktop-sharp-6fcf7fef.film"],
     last: [140, 68],
     aspect: 16 / 9,
     across: 1920,
