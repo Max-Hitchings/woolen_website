@@ -1,5 +1,10 @@
 # Recent Decisions
 
+## 2026-12-29
+- Change: `/before` shows the site as it was on 26 December 2026, before the speed work (commit `a3136b5`). It is a finished build in `public/before/`, so nothing in the current site's code runs there. Its opening films are back in `public/hero/`; its pictures and the other films are the current ones.
+- Why: Max wanted a public link to the earlier version to share with someone on Android, for comparison. Vercel's own links ask for a login.
+- Follow-up: Its waitlist form is real and signs people up. Search engines are told to leave it out. To remove it, delete `public/before/`, the two `/before` headers and the rewrite in `next.config.ts`, the line in `eslint.config.mjs`, and the four films `lib/films.ts` does not name. Until then, keep the names of the pictures in `public/home/` and `public/hero/`.
+
 ## 2026-12-28
 - Change: Corrected the hat's motion in the four opening films, from where the camera first sees inside the hat. The pictures in the films are the same.
 - Why: Max saw the right brim glitch towards the end of "100% merino wool". Where crown and brim meet, the moments drawn between two film frames showed a pale ghost that came and went with the scroll. The left brim had a small nick for a similar reason.

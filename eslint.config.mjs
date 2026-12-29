@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // A finished build of the site as it was on 26 December 2026.
+    "public/before/**",
   ]),
 ]);
 
