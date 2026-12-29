@@ -55,16 +55,28 @@ export type Motion = {
 /** Where frame f starts in the outlines. */
 export const cell = (h: Header, f: number) => h.mw * h.mh * (f + Math.min(f, h.fine) * (h.scale * h.scale - 1));
 
-const RETRY = [500, 1000, 2000, 4000, 8000];
+/** Tries left to a server that says no, or before any film has begun. */
+const TRIES = 5;
+
+/** The line coming back cuts the wait short, all but a moment, so one that comes and goes sets off no rush of requests. */
 const sleep = (ms: number) =>
   new Promise<void>((done) => {
-    const go = () => {
+    const back = () => {
       clearTimeout(timer);
-      window.removeEventListener("online", go);
-      done();
+      setTimeout(done, 500);
     };
-    const timer = setTimeout(go, ms);
-    window.addEventListener("online", go);
+    const timer = setTimeout(() => {
+      window.removeEventListener("online", back);
+      done();
+    }, ms);
+    window.addEventListener("online", back, { once: true });
+  });
+
+/** Safari's engine can leave a read waiting for good once its connection has died, so a long silence counts as a dead line. */
+const heard = <T>(coming: Promise<T>) =>
+  new Promise<T>((done, fail) => {
+    const timer = setTimeout(() => fail(new Error("film stalled")), 20000);
+    coming.then(done, fail).finally(() => clearTimeout(timer));
   });
 
 export class Reel {
@@ -77,6 +89,8 @@ export class Reel {
   readonly done: Promise<void>;
 
   private static all = new Map<string, Reel>();
+  /** Whether any film has begun to arrive, so that only the line can be in the way of the rest. */
+  private static begun = false;
   /** Every film is fetched once, however many canvases show it. */
   static of(url: string, after?: Reel) {
     let reel = Reel.all.get(url);
@@ -95,33 +109,46 @@ export class Reel {
     this.done = after ? after.done.catch(() => {}).then(() => this.load()) : this.load();
   }
 
-  /** The file's bytes in order, resumed where they stopped. */
-  private async *bytes() {
+  /**
+   * The file's bytes in order, resumed where they stopped. Once a film has begun, a
+   * dead line is waited out, however long; only a server that says no ends it.
+   */
+  private async *bytes(): AsyncGenerator<Uint8Array<ArrayBuffer>, never> {
     let have = 0;
-    for (let tries = 0; ; ) {
+    for (let tries = 0, noes = 0; ; ) {
+      let no = !Reel.begun;
+      const stop = new AbortController();
+      let reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>> | undefined;
       try {
         const early = have ? undefined : window.__films?.[this.url];
         if (early) delete window.__films![this.url];
-        const res = await (early ?? fetch(this.url, have ? { headers: { Range: `bytes=${have}-` } } : undefined));
-        if (!res.ok || !res.body) throw new Error(`film ${res.status}`);
+        // Chromium keeps a compressed film that ended early as if it were whole, and would answer from that.
+        const rest: RequestInit = have ? { cache: "no-store", headers: { Range: `bytes=${have}-` } } : {};
+        const res = await heard(early ?? fetch(this.url, { ...rest, signal: stop.signal }));
+        no ||= !res.ok;
+        // A network's sign-in page can come in place of the film.
+        if (!res.ok || !res.body || res.headers.get("content-type")?.includes("html")) throw new Error(`film ${res.status}`);
         // A server that ignores the range starts again from the top.
         let skip = res.status === 206 ? 0 : have;
-        const total = skip + Number(res.headers.get("content-length") ?? 0) + (res.status === 206 ? have : -skip);
-        const reader = res.body.getReader();
+        reader = res.body.getReader();
         for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          tries = 0;
+          const { done, value } = await heard(reader.read());
+          // Nobody reads on after the last frame, so an end met here came too early.
+          if (done) throw new Error("film ended early");
           const part = skip ? value.subarray(Math.min(skip, value.length)) : value;
           skip -= value.length - part.length;
           have += part.length;
-          if (part.length) yield part;
+          if (!part.length) continue;
+          Reel.begun = true;
+          tries = noes = 0;
+          yield part;
         }
-        if (have >= total) return;
-        throw new Error("film ended early");
       } catch (e) {
-        if (tries >= RETRY.length) throw e;
-        await sleep(RETRY[tries++]);
+        // The early request can only be stopped through its reader.
+        stop.abort();
+        reader?.cancel().catch(() => {});
+        if (no && ++noes > TRIES) throw e;
+        await sleep(500 * 2 ** Math.min(tries++, 4));
       }
     }
   }
@@ -133,8 +160,7 @@ export class Reel {
     let pos = 0;
     const need = async (n: number) => {
       while (have - pos < n) {
-        const { done, value } = await source.next();
-        if (done) throw new Error("film ended early");
+        const { value } = await source.next();
         if (have + value.length > buf.length) {
           const next = new Uint8Array(Math.max(buf.length, have - pos + value.length + (1 << 18)));
           next.set(buf.subarray(pos, have));
