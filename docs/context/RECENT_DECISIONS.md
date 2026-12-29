@@ -13,6 +13,10 @@
 - Why: The film froze the page for up to 281 ms at the start, and most frames restyled far more than they had to. Max chose to include these after preferring the site without them in one of two iPhone comparisons, so watch how smooth the film feels.
 - Follow-up: If the film feels worse on a real iPhone, undo pull requests 24, 23 and 21 in that order. Pull requests 22, 26, 27 and 28 also change the film and are not merged; try each on its own on an iPhone first.
 
+- Change: `/before` shows the site as it was on 26 December 2026, before the speed work (commit `a3136b5`). It is a finished build in `public/before/`, so nothing in the current site's code runs there. Its page loader sends a header called `x-before` instead of `rsc`, because Vercel answers `rsc` requests for plain files with a 404. Its opening films are back in `public/hero/`; its pictures and the other films are the current ones.
+- Why: Max wanted a public link to the earlier version to share with someone on Android, for comparison. Vercel's own links ask for a login.
+- Follow-up: Its waitlist form is real and signs people up. Search engines are told to leave it out. To remove it, delete `public/before/`, the two `/before` headers and the rewrite in `next.config.ts`, the line in `eslint.config.mjs`, and the four films `lib/films.ts` does not name. Until then, keep the names of the pictures in `public/home/` and `public/hero/`.
+
 ## 2026-12-28
 - Change: Corrected the hat's motion in the four opening films, from where the camera first sees inside the hat. The pictures in the films are the same.
 - Why: Max saw the right brim glitch towards the end of "100% merino wool". Where crown and brim meet, the moments drawn between two film frames showed a pale ghost that came and went with the scroll. The left brim had a small nick for a similar reason.
