@@ -1,5 +1,18 @@
 # Recent Decisions
 
+## 2026-12-29
+- Change: Join, the menu and the dialogs answer taps from the first paint, and an email sent before React has started is kept and sent (`lib/before-react.ts`). Entering the email field wakes the signup function. Scripts lost to a dropped connection are fetched again (`lib/retry-scripts.ts`).
+- Why: On slow connections Join did nothing for up to 7.6 seconds and early emails were lost, a sleeping server added about 0.7 seconds, and one lost script left the page dead until a reload.
+- Follow-up: Both files are written into the `<head>` as text. Recheck `retry-scripts.ts` when Next.js is upgraded.
+
+- Change: A signup gives up on Loops after 8 seconds and on the connection after 20, with an error the visitor can act on. Addresses over 254 characters are refused.
+- Why: When Loops did not answer, the form said "Joining..." for five minutes.
+- Follow-up: Keep the browser's limit well above the server's. A real signup on a very slow phone took 13.9 seconds.
+
+- Change: The film's shader is prepared without stopping the page, the page rests while it waits for the sharp film, and the opening's two edge colours sit on an element of their own.
+- Why: The film froze the page for up to 281 ms at the start, and most frames restyled far more than they had to. Max chose to include these after preferring the site without them in one of two iPhone comparisons, so watch how smooth the film feels.
+- Follow-up: If the film feels worse on a real iPhone, undo pull requests 24, 23 and 21 in that order. Pull requests 22, 26, 27 and 28 also change the film and are not merged; try each on its own on an iPhone first.
+
 ## 2026-12-28
 - Change: Corrected the hat's motion in the four opening films, from where the camera first sees inside the hat. The pictures in the films are the same.
 - Why: Max saw the right brim glitch towards the end of "100% merino wool". Where crown and brim meet, the moments drawn between two film frames showed a pale ghost that came and went with the scroll. The left brim had a small nick for a similar reason.
