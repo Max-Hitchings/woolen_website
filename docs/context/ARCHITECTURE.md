@@ -35,6 +35,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - `components/meta-pixel.tsx` is mounted from `app/layout.tsx` and is responsible for Meta Pixel bootstrap, `PageView` tracking on client-side navigation, and persistence of `_fbc` from inbound `fbclid` params.
 - `components/content-page-shell.tsx` provides the shared structure for supporting content pages: solid nav, page intro section, page content, optional waitlist section, and footer.
 - Content pages use a repeated editorial section pattern with compact labels, serif headings, and light sans-serif body copy.
+- `lib/before-react.ts` is written into the `<head>` as text and answers taps from the first paint until React starts, seconds later on a slow connection. It opens and closes the dialogs (`data-opens="<dialog id>"` on a button, `data-closes` on what closes it) and keeps the address of a form sent early (`data-held`, which `home-waitlist-form.tsx` sends). It stops for good when `join-dialog.tsx` announces `react-ready`; the components' own handlers do the same work after that, and would without it. It can use nothing from outside its own function.
 
 ## Styling / Animation Approach
 - Components are styled with CSS modules. Tailwind supplies the base reset and is available for utility classes, but only `sr-only` is used.
@@ -54,6 +55,7 @@ Styles: `opening.module.css` (opening and closing), `body.module.css` (homepage 
 - The hook generates a client-side `eventId`, submits it with the email to `app/api/waitlist/route.ts`, and only fires a browser-side Meta `Lead` event after the API returns success.
 - Entering an email field sends one HEAD per page load (`wakeWaitlist` in `lib/use-waitlist.ts`), because the function sleeps between visitors and takes most of a second to start.
 - The API validates request shape and email format, creates or reuses a Loops contact, and returns JSON success or error responses.
+- The Loops request is given up after 8 seconds and the browser's request after 20, so nobody is left waiting. Loops may still have added the address by then: trying again gets a 409, which counts as success.
 - On successful or duplicate Loops responses, the API also sends a Meta Conversions API `Lead` event with the same `event_id` used by the browser event so Meta can deduplicate both signals.
 - The Meta request runs after the signup response is sent, with a 10 second timeout. Its replies and failures are logged and never change what the visitor sees; only validation and Loops failures return an error.
 - The API enriches Meta server events with hashed email plus request-derived matching fields such as IP address, user agent, and `_fbp` / `_fbc` cookies when available.
