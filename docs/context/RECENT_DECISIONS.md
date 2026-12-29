@@ -1,5 +1,10 @@
 # Recent Decisions
 
+## 2026-12-28
+- Change: Corrected the hat's motion in the four opening films, from where the camera first sees inside the hat. The pictures in the films are the same.
+- Why: Max saw the right brim glitch towards the end of "100% merino wool". Where crown and brim meet, the moments drawn between two film frames showed a pale ghost that came and went with the scroll. The left brim had a small nick for a similar reason.
+- Follow-up: After `shrink.py`, run `render/scripts/retouch.py` on the opening's films. To check a film, look between its frames, not at them.
+
 ## 2026-12-26
 - Change: Added a link preview picture, `app/opengraph-image.jpg`: the hat on the sauna bench, standing in front of a large, light wordmark. Every page uses it.
 - Why: Sending someone the link showed only a title and a description. The tagline is left out of the picture because it is already the title shown beside it.
