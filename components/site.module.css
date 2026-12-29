@@ -15,7 +15,8 @@
   cursor: pointer;
 }
 
-.button:disabled {
+.button:disabled,
+.form [data-held] .button {
   opacity: 0.6;
 }
 
@@ -252,6 +253,17 @@
 .form input::placeholder {
   color: var(--brown);
   opacity: 1;
+}
+
+/* Sent before React was ready: the button already reads as it will while the address is on its way. */
+.form [data-held] .button {
+  font-size: 0;
+}
+
+.form [data-held] .button::after {
+  content: "Joining…";
+  font-size: 14px;
+  letter-spacing: 0.02em;
 }
 
 .form small {
