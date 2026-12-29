@@ -6,6 +6,7 @@ import { Analytics } from "@vercel/analytics/next";
 import JoinDialog from "@/components/join-dialog";
 import MetaPixel from "@/components/meta-pixel";
 import { RETRY_SCRIPTS } from "@/lib/retry-scripts";
+import { BEFORE_REACT } from "@/lib/before-react";
 import "./globals.css";
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -55,6 +56,8 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: RETRY_SCRIPTS }} />
+        {/* In the body it would wait for the stylesheets. */}
+        <script dangerouslySetInnerHTML={{ __html: BEFORE_REACT }} />
       </head>
       <body suppressHydrationWarning>
         <Suspense fallback={null}>

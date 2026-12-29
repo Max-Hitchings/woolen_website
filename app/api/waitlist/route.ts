@@ -2,6 +2,8 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { createHash } from "node:crypto";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_MAX_LENGTH = 254;
+const LOOPS_TIMEOUT_MS = 8_000;
 const META_GRAPH_API_VERSION = "v22.0";
 const META_TIMEOUT_MS = 10_000;
 
@@ -100,6 +102,11 @@ function queueMetaLeadEvent(event: Parameters<typeof sendMetaLeadEvent>[0]) {
   });
 }
 
+/** Does nothing but start the function, so it is awake by the time someone joins (lib/use-waitlist.ts). */
+export function HEAD() {
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { email, eventId } = await request.json();
@@ -111,7 +118,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!EMAIL_REGEX.test(email)) {
+    // Length first: the regex takes seconds on a very long address.
+    if (email.length > EMAIL_MAX_LENGTH || !EMAIL_REGEX.test(email)) {
       return NextResponse.json(
         { error: "Please enter a valid email address." },
         { status: 400 }
@@ -147,6 +155,7 @@ export async function POST(request: NextRequest) {
         source: "waitlist",
         mailingLists: { [mailingListId]: true },
       }),
+      signal: AbortSignal.timeout(LOOPS_TIMEOUT_MS),
     });
 
     if (loopsRes.status === 409) {
@@ -165,7 +174,11 @@ export async function POST(request: NextRequest) {
     queueMetaLeadEvent({ email, eventId, request });
 
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    // Not the whole error: its message can quote the request, address included.
+    const { name, cause } = error as Error & { cause?: { code?: string } };
+    console.error("Waitlist signup failed:", name, cause?.code);
+
     return NextResponse.json(
       { error: "Something went wrong. Please try again." },
       { status: 500 }
