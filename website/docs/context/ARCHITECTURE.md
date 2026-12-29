@@ -1,7 +1,7 @@
 # Architecture
 
 ## App Overview
-The repo is a Next.js App Router site with a marketing-first homepage, a small set of supporting content pages, and a single API endpoint for waitlist capture. Styling is handled through CSS modules and the variables in `app/globals.css`, on top of Tailwind's base styles, with fonts loaded via `next/font/google`. Meta Pixel is injected globally at the layout level, while server-side conversion reporting stays behind the waitlist API boundary.
+The site lives in `website/`, which is the Root Directory in Vercel, and paths here are relative to it. It is a Next.js App Router site with a marketing-first homepage, a small set of supporting content pages, and a single API endpoint for waitlist capture. Styling is handled through CSS modules and the variables in `app/globals.css`, on top of Tailwind's base styles, with fonts loaded via `next/font/google`. Meta Pixel is injected globally at the layout level, while server-side conversion reporting stays behind the waitlist API boundary.
 
 ## Route Map
 - `/` - homepage with all primary conversion and storytelling sections

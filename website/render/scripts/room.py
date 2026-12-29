@@ -1,7 +1,7 @@
 """Sauna set + lights + camera. World: 1 unit = 100 mm, bench top z=0, camera looks along +Y."""
 import bpy, os, math, numpy as np
 from mathutils import Vector, Matrix, Euler
-HERE = '/Users/maxhitchings/Projects/woolen_website/render/scripts'; TEX = HERE + '/../work/tex/'
+HERE = os.path.dirname(os.path.abspath(__file__)); TEX = HERE + '/../work/tex/'
 
 def coll(name):
     c = bpy.data.collections.get(name)
