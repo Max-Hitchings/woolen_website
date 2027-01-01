@@ -5,6 +5,10 @@
 - Why: Max wanted a public link to the earlier version to share with someone on Android, for comparison. Vercel's own links ask for a login.
 - Follow-up: Its waitlist form is real and signs people up. Search engines are told to leave it out. To remove it, delete `public/before/`, the two `/before` headers and the rewrite in `next.config.ts`, the line in `eslint.config.mjs`, and the four films `lib/films.ts` does not name. Until then, keep the names of the pictures in `public/home/` and `public/hero/`.
 
+- Change: The repository now holds all of Woolen. The site moved into `website/`, beside a new `ads/` with `make/` and `post/`.
+- Why: Max wants ad and social media work next to the site, starting with making the media.
+- Follow-up: Vercel's Root Directory must be `website`. Commit hashes in older notes name files by their old paths, without `website/`. Files that git ignores do not move by themselves: in an existing checkout, move `.env.local` and `render/work/` into `website/`.
+
 ## 2026-12-28
 - Change: Corrected the hat's motion in the four opening films, from where the camera first sees inside the hat. The pictures in the films are the same.
 - Why: Max saw the right brim glitch towards the end of "100% merino wool". Where crown and brim meet, the moments drawn between two film frames showed a pale ghost that came and went with the scroll. The left brim had a small nick for a similar reason.

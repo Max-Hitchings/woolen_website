@@ -1,25 +1,10 @@
-# Woolen Website
+# Woolen
 
-## Overview
-Woolen is a premium wellness brand site for a launch-stage merino wool sauna hat. The current product experience is a content-led landing page plus supporting brand and policy pages, designed to build trust and capture waitlist signups.
+Everything for Woolen, a premium wellness brand launching with a merino wool sauna hat.
 
-## Stack
-- Next.js 16 App Router
-- React 19
-- TypeScript
-- Tailwind CSS 4
-- Vercel deployment target
+- `website/` - the site at wearwoolen.com, and the 3D hat with the scripts that render it (`website/render/`)
+- `ads/make/` - making pictures and films for paid ads, Instagram and TikTok
+- `ads/post/` - posting that media and following how it does (not started)
+- `Woolen_Brand_Identity.pdf` - the brand identity, shared by all of them
 
-## Commands
-- `npm run dev` - start the local dev server
-- `npm run build` - build for production
-- `npm run lint` - run ESLint
-- `npm run start` - run the production server after a build
-
-## Project Docs
-- `AGENTS.md` - root working guide for coding agents
-- `CLAUDE.md` - Claude-specific working guide
-- `docs/context/PROJECT_STATE.md` - live implementation snapshot
-- `docs/context/PROJECT_GOALS.md` - current priorities and success criteria
-- `docs/context/ARCHITECTURE.md` - route, component, and integration map
-- `docs/context/RECENT_DECISIONS.md` - running log of meaningful decisions
+Vercel builds the site from `website/` (project setting: Root Directory). Pushing to `master` puts it live.
