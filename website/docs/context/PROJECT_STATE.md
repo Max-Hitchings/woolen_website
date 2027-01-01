@@ -48,5 +48,6 @@ The `website/` folder contains the Woolen marketing site: a premium, mobile-firs
 - The founders section shows a photo of Max and Jack with a short personal line.
 - Homepage copy says "wool", not "felt".
 - The contact, shipping, and returns pages now consistently direct support enquiries to `hello@wearwoolen.com`.
+- The returns page offers 30-day returns only. There are no exchanges, because there is one product.
 - Every page says the hat has not launched yet and that one email follows at launch.
 - Brand and layout direction are established, but production-ready proof, integrations, and final launch polish are still in progress.
