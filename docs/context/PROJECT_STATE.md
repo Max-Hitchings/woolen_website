@@ -1,7 +1,7 @@
 # Project State
 
 ## Last Updated
-2026-12-26
+2027-01-01
 
 ## Current Repo Purpose
 This repo contains the Woolen marketing site: a premium, mobile-first brand experience for a launch-stage merino wool sauna hat. Its current purpose is to present the product as desirable and effectively sold out, educate visitors on why sauna hats matter, and capture waitlist demand.
@@ -48,5 +48,6 @@ This repo contains the Woolen marketing site: a premium, mobile-first brand expe
 - The founders section shows a photo of Max and Jack with a short personal line.
 - Homepage copy says "wool", not "felt".
 - The contact, shipping, and returns pages now consistently direct support enquiries to `hello@wearwoolen.com`.
+- The returns page offers 30-day returns only. There are no exchanges, because there is one product.
 - Every page says the hat has not launched yet and that one email follows at launch.
 - Brand and layout direction are established, but production-ready proof, integrations, and final launch polish are still in progress.

@@ -1,5 +1,10 @@
 # Recent Decisions
 
+## 2027-01-01
+- Change: Removed exchanges from the returns page, its title and its search description, and from the `/before` copy. The 30-day returns policy is unchanged.
+- Why: Woolen sells one product, so there is nothing to exchange it for.
+- Follow-up: Add an exchange policy back only if a second product or a choice of sizes is introduced.
+
 ## 2026-12-29
 - Change: `/before` shows the site as it was on 26 December 2026, before the speed work (commit `a3136b5`). It is a finished build in `public/before/`, so nothing in the current site's code runs there. Its page loader sends a header called `x-before` instead of `rsc`, because Vercel answers `rsc` requests for plain files with a 404. Its opening films are back in `public/hero/`; its pictures and the other films are the current ones.
 - Why: Max wanted a public link to the earlier version to share with someone on Android, for comparison. Vercel's own links ask for a login.
